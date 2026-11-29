@@ -9,12 +9,9 @@ import pytest
 from src.prepare import (
     CASE_LEAGUE,
     CASE_SEASON,
-    CURRENT_SEASON,
     DATA_DIR,
     FBREF_PLAYERS_SUBDIR,
-    LEAGUES,
     METRIC_COLUMNS,
-    SEASONS,
     Dataset,
     add_stint_labels,
     build_dataset,
@@ -25,13 +22,10 @@ from src.prepare import (
     parse_value,
     player_ids,
     possible_minutes,
-    scope_label,
-    season_label,
 )
 from src.rating import (
     MIN_MINUTES,
     POSITION_WEIGHTS,
-    Scope,
     add_scores,
     diagnose_club,
     listed_positions,
@@ -39,6 +33,7 @@ from src.rating import (
     shortlist,
     squad_floor,
 )
+from src.scope import CURRENT_SEASON, LEAGUES, SEASONS, Scope, previous_season, scope_label, season_label
 
 
 @pytest.mark.parametrize(
@@ -57,6 +52,11 @@ def test_parse_value_rejects_missing_or_unitless_values(raw: object) -> None:
 def test_scope_label_uses_display_name_and_short_season() -> None:
     assert season_label("2024-2025") == "2024-25"
     assert scope_label("Serie_A_TIM", "2020-2021") == "Serie A 2020-21"
+
+
+def test_previous_season_stops_at_the_first_one() -> None:
+    assert previous_season("2024-2025") == "2023-2024"
+    assert previous_season(SEASONS[0]) is None
 
 
 def test_brasileirao_is_not_an_included_league() -> None:

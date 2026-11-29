@@ -16,14 +16,12 @@ deliberadas em relação ao original:
 
 from __future__ import annotations
 
-from typing import NamedTuple
-
 import numpy as np
 import pandas as pd
 
+from src.scope import SCOPE_COLUMNS, Scope, in_scope
+
 MIN_MINUTES = 720
-# Liga e temporada: a nota, o diagnóstico e as indicações valem dentro de cada uma.
-SCOPE_COLUMNS = ["league", "season"]
 BASE_SCORE = 50.0
 POINTS_PER_STD = 20.0
 
@@ -158,18 +156,6 @@ METRIC_LABELS = {
     "shots_on_target": "Finalizações no alvo",
     "carries_into_penalty_area": "Conduções até a área",
 }
-
-
-class Scope(NamedTuple):
-    """Uma liga numa temporada, como `Scope("Premier_League", "2024-2025")`."""
-
-    league: str
-    season: str
-
-
-def in_scope(players: pd.DataFrame, scope: Scope) -> pd.DataFrame:
-    """Recorta a base para uma liga-temporada, onde a nota tem a mesma escala."""
-    return players[(players["league"] == scope.league) & (players["season"] == scope.season)]
 
 
 def listed_positions(general: object, detailed: object) -> list[str]:

@@ -17,7 +17,8 @@ import pandas as pd
 from rapidfuzz import fuzz
 from unidecode import unidecode
 
-from src.rating import POSITION_WEIGHTS, SCOPE_COLUMNS, add_scores
+from src.rating import POSITION_WEIGHTS, add_scores
+from src.scope import CURRENT_SEASON, LEAGUES, SCOPE_COLUMNS, SEASONS
 
 logger = logging.getLogger(__name__)
 
@@ -27,20 +28,6 @@ RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 FBREF_PLAYERS_SUBDIR = Path("FbRef") / "player_data"
 FBREF_SQUADS_SUBDIR = Path("FbRef_squads")
-
-# Pasta de cada liga nos dados brutos e o nome mostrado ao usuário. O Brasileirão
-# fica de fora: a temporada 2025 está pela metade e o calendário é outro.
-LEAGUES = {
-    "Premier_League": "Premier League",
-    "La_Liga": "La Liga",
-    "Bundesliga": "Bundesliga",
-    "Serie_A_TIM": "Serie A",
-    "Ligue_1": "Ligue 1",
-}
-SEASONS = ("2020-2021", "2021-2022", "2022-2023", "2023-2024", "2024-2025")
-# Única temporada em que o valor do Transfermarkt (atualizado entre maio e outubro
-# de 2025) é da mesma época do desempenho.
-CURRENT_SEASON = SEASONS[-1]
 
 CASE_LEAGUE = "Premier_League"
 CASE_SEASON = CURRENT_SEASON
@@ -82,17 +69,6 @@ TM_TO_FBREF_CLUB = {
     "Nott'm Forest": "Nott'ham Forest",
     "Newcastle": "Newcastle Utd",
 }
-
-
-def season_label(season: str) -> str:
-    """Encurta `2024-2025` para `2024-25`, como nas publicações esportivas."""
-    start, end = season.split("-")
-    return f"{start}-{end[-2:]}"
-
-
-def scope_label(league: str, season: str) -> str:
-    """Nome da liga e da temporada para títulos e textos, como `Premier League 2024-25`."""
-    return f"{LEAGUES[league]} {season_label(season)}"
 
 
 def parse_value(raw: object) -> float:
