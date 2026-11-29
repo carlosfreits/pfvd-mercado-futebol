@@ -29,6 +29,7 @@ from src.rating import (
     diagnose_club,
     diagnosis_history,
     equal_weight_rank_agreement,
+    incumbent,
     league_highlights,
     listed_positions,
     percentile_profile,
@@ -482,3 +483,10 @@ def test_league_highlights_use_a_cut_relative_to_each_league() -> None:
     highlights = league_highlights(players, "2024-2025", "FB", ["La_Liga", "Bundesliga"], (18.0, 30.0), 20.0)
     assert sorted(highlights["stint"]) == ["Forte", "SemValor"]
     assert HIGHLIGHT_SCORE == 70.0
+
+
+def test_incumbent_is_the_squad_player_with_most_minutes() -> None:
+    base = {"position_group": "FB", "Squad": "Caso", "score": 50.0}
+    players = _scoped([{**base, "stint": "Reserva", "minutes": 900.0}, {**base, "stint": "Titular", "minutes": 2500.0}])
+    assert incumbent(players, CASE_SCOPE, "Caso", "FB") == "Titular"
+    assert incumbent(players, CASE_SCOPE, "Caso", "CB") is None

@@ -461,3 +461,10 @@ def league_highlights(
     if budget_eur_m is not None:
         rows = rows[~(rows["value_eur_m"] > budget_eur_m)]
     return rows.sort_values(["league", "score"], ascending=[True, False]).reset_index(drop=True)
+
+
+def incumbent(players: pd.DataFrame, scope: Scope, club: str, position: str) -> str | None:
+    """Titular do clube na posição: a passagem com mais minutos. `None` se o clube não tem ninguém ali."""
+    scoped = in_scope(players, scope)
+    squad = scoped[(scoped["Squad"] == club) & (scoped["position_group"] == position)]
+    return None if squad.empty else str(squad.sort_values("minutes", ascending=False)["stint"].iloc[0])

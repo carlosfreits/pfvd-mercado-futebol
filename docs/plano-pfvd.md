@@ -88,7 +88,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 
 ## Etapa 5. Dashboard (`app.py`, `src/ui.py`)
 
-- [ ] Barra lateral: Liga → Temporada → Clube → Posição → Faixa de idade → "Exigir desempenho também na temporada anterior" (desligado) → "Limitar ao orçamento" (desligado) com o valor máximo. Padrão: Premier League 2024-25 / Brentford.
+- [x] Barra lateral: Liga → Temporada → Clube → Posição → Faixa de idade → "Exigir desempenho também na temporada anterior" (desligado) → "Limitar ao orçamento" (desligado) com o valor máximo. Padrão: Premier League 2024-25 / Brentford.
 - [ ] Fora de 2024-25, o controle de orçamento fica desativado e explica por quê: o valor é de 2025, não da época
 - [ ] Com o orçamento ligado, mostrar quantos jogadores da posição não têm valor conhecido
 - [ ] Trocar o título em `st.set_page_config`, no `HERO_HTML` de `src/ui.py`, no README, no `pyproject.toml` (description) e no artigo e slides

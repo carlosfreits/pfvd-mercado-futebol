@@ -5,6 +5,7 @@ Uso: `uv run streamlit run app.py`
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -12,17 +13,20 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.charts import NIGHT_THEME, RadarRole, comparison_chart, diagnosis_chart, market_chart, radar_chart
-from src.export_figures import CASE_BUDGET_EUR_M, incumbent_for
-from src.prepare import CASE_CLUB, LEAGUE_LABEL, load_processed
+from src.prepare import CASE_CLUB, CASE_LEAGUE, CASE_SEASON, Dataset, load_processed
 from src.rating import (
     MIN_MINUTES,
     POSITION_LABELS,
+    Shortlist,
     diagnose_club,
+    incumbent,
     lowest_player_metrics,
     percentile_profile,
     rank_player_metrics,
     shortlist,
 )
+from src.scope import CURRENT_SEASON, LEAGUES, SEASONS, Scope, in_scope, scope_label, season_label
+from src.transfermarkt import with_market_values
 from src.ui import (
     HERO_HTML,
     format_number,
@@ -38,6 +42,8 @@ EMBLEM_PATH = Path(__file__).parent / "assets" / "emblema.svg"
 BUDGET_MIN = 5
 BUDGET_MAX = 100
 BUDGET_STEP = 5
+CASE_BUDGET_EUR_M = 25
+AGE_STEP = 1
 CHART_TOP_MARGIN = 28
 CHART_RIGHT_MARGIN = 32
 CLUB_SYMBOL = ":blue[◆]"
@@ -45,23 +51,35 @@ PICK_SYMBOL = ":orange[●]"
 FOCUS_SYMBOL = ":green[■]"
 NO_COMPARISON = "Só a mediana da posição"
 HIGHLIGHT_COUNT = 3
+PICK_CARDS = 6
 TABLE_COLUMNS = {
-    "Player": "Jogador",
+    "stint": "Jogador",
     "Squad": "Clube",
     "Age": "Idade",
     "minutes": "Minutos",
     "score": "Nota",
     "value_eur_m": "Valor (€ mi)",
-    "expected_value_eur_m": "Esperado (€ mi)",
-    "price_ratio": "Preço / esperado",
 }
-TABLE_DIGITS = {"Idade": 0, "Minutos": 0, "Jogadores": 0, "Preço / esperado": 2}
+TABLE_DIGITS = {"Idade": 0, "Minutos": 0, "Jogadores": 0}
 PERCENTILE_DIGITS = 0
 
 
+@dataclass(frozen=True)
+class Scenario:
+    """O que o usuário escolheu na barra lateral."""
+
+    scope: Scope
+    club: str
+    position: str
+    age_range: tuple[float, float] | None
+    require_sustained: bool
+    budget_eur_m: float | None
+
+
 @st.cache_data
-def load_data() -> tuple[pd.DataFrame, dict[str, object]]:
-    return load_processed()
+def load_data() -> Dataset:
+    data = load_processed()
+    return data._replace(players=with_market_values(data.players, data.tm_players, data.tm_links))
 
 
 def show_chart(figure: go.Figure, key: str) -> None:
@@ -76,16 +94,16 @@ def show_chart(figure: go.Figure, key: str) -> None:
         st.plotly_chart(figure, width="stretch", theme=None, key=key)
 
 
-def show_diagnosis(players: pd.DataFrame, diagnosis: pd.DataFrame, club: str) -> None:
+def show_diagnosis(players: pd.DataFrame, diagnosis: pd.DataFrame, scenario: Scenario) -> None:
     worst = diagnosis.iloc[0]
     metric_row(
         {
             "Posição mais fraca": worst["label"],
-            f"Nota do {club}": format_number(worst["club_score"]),
+            f"Nota do {scenario.club}": format_number(worst["club_score"]),
             "Mediana da liga": format_number(worst["league_median"]),
         }
     )
-    show_chart(diagnosis_chart(players, diagnosis, club, theme=NIGHT_THEME), "diagnosis")
+    show_chart(diagnosis_chart(players, scenario.scope, diagnosis, scenario.club, theme=NIGHT_THEME), "diagnosis")
     st.caption(
         f"A nota da posição é a média ponderada por minutos e usa {worst['club_players']} jogador(es) nesta posição."
     )
@@ -102,62 +120,59 @@ def show_diagnosis(players: pd.DataFrame, diagnosis: pd.DataFrame, club: str) ->
         st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
 
 
-def show_market(
-    players: pd.DataFrame,
-    picks: pd.DataFrame,
-    club: str,
-    position: str,
-    budget: float,
-    report: dict[str, object],
-) -> None:
-    metric_row(
-        {
-            "Indicados": len(picks),
-            "Orçamento": f"€{budget:.0f} mi",
-            "Clubes no mercado": f"{len(report['covered_clubs'])} de {report['clubs_total']}",
-        }
+def show_market(players: pd.DataFrame, result: Shortlist, scenario: Scenario) -> None:
+    picks = result.picks
+    budget = "sem limite" if scenario.budget_eur_m is None else f"€{scenario.budget_eur_m:.0f} mi"
+    metric_row({"Indicados": len(picks), "Orçamento": budget, "Liga": scope_label(*scenario.scope)})
+    figure = market_chart(
+        players,
+        scenario.scope,
+        picks,
+        scenario.club,
+        scenario.position,
+        scenario.age_range,
+        NIGHT_THEME,
+        scenario.budget_eur_m,
+        result.unpriced,
     )
-    show_chart(market_chart(players, picks, club, position, budget, theme=NIGHT_THEME), "market")
+    show_chart(figure, "market")
     st.caption(
-        "Indicado é quem tem nota acima da média do elenco, cabe no orçamento e custa menos que o "
-        "preço esperado por uma diferença maior que o erro típico do modelo."
+        "Indicado é quem tem nota acima da média do elenco na posição e atende aos filtros de idade, "
+        "sustentação e orçamento escolhidos."
     )
     if picks.empty:
-        st.info("Nenhum jogador atende às regras. Aumente o orçamento ou escolha outra posição.")
+        st.info("Nenhum jogador atende às regras. Amplie a faixa de idade, o orçamento ou escolha outra posição.")
     else:
         st.subheader("Indicados pelas regras")
-        player_card_grid(picks, PICK_SYMBOL, "Indicado")
-        st.info(
-            "Ponto de partida para o scouting, não recomendação final. "
-            "O valor é uma estimativa do Transfermarkt, não o custo real.",
-            icon=":material/travel_explore:",
-        )
+        player_card_grid(picks.head(PICK_CARDS), PICK_SYMBOL, "Indicado")
+        if len(picks) > PICK_CARDS:
+            st.caption(f"Os {PICK_CARDS} de maior nota. Os demais estão na tabela abaixo.")
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
-        market = players[(players["position_group"] == position) & players["in_market"]]
-        table = market.sort_values("score", ascending=False)[list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
+        table = picks.sort_values("score", ascending=False)[list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
         st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
 
 
-def show_decision(players: pd.DataFrame, picks: pd.DataFrame, club: str, position: str) -> None:
+def show_decision(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario) -> None:
     if picks.empty:
-        st.info("Nenhum jogador atende às regras. Aumente o orçamento ou escolha outra posição.")
+        st.info("Nenhum jogador atende às regras. Amplie a faixa de idade, o orçamento ou escolha outra posição.")
         return
-    candidate = st.selectbox("Candidato", picks["Player"].tolist())
-    incumbent = incumbent_for(players, club, position)
-    profile = percentile_profile(players, position, [candidate, incumbent])
-    group = players[players["position_group"] == position].set_index("Player", drop=False)
+    candidate = st.selectbox("Candidato", picks["stint"].tolist())
+    current = incumbent(players, scenario.scope, scenario.club, scenario.position)
+    profile = percentile_profile(players, scenario.scope, scenario.position, [candidate, current])
+    group = in_scope(players, scenario.scope)
+    group = group[group["position_group"] == scenario.position].set_index("stint", drop=False)
 
     candidate_column, incumbent_column = st.columns(2)
     with candidate_column:
         player_card(group.loc[candidate].to_dict(), PICK_SYMBOL, "Candidato")
     with incumbent_column:
-        player_card(group.loc[incumbent].to_dict(), CLUB_SYMBOL, f"Titular do {club}: mais minutos na posição")
+        player_card(group.loc[current].to_dict(), CLUB_SYMBOL, f"Titular do {scenario.club}: mais minutos na posição")
 
-    show_chart(comparison_chart(profile, candidate, incumbent, theme=NIGHT_THEME), "decision")
+    show_chart(comparison_chart(profile, candidate, current, theme=NIGHT_THEME), "decision")
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
-        summary = group.loc[[candidate, incumbent], list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
+        summary = group.loc[[candidate, current], list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
         st.dataframe(styled_table(summary, TABLE_DIGITS), hide_index=True, width="stretch")
-        percentiles = profile.pivot(index="label", columns="Player", values="percentile").rename_axis(
+        percentiles = profile.pivot(index="label", columns="stint", values="percentile").rename_axis(
             "Métrica (percentil)"
         )
         digits = {column: PERCENTILE_DIGITS for column in percentiles.columns}
@@ -167,7 +182,7 @@ def show_decision(players: pd.DataFrame, picks: pd.DataFrame, club: str, positio
 def _player_role(player: pd.Series, picks: pd.DataFrame, club: str) -> RadarRole:
     if player["Squad"] == club:
         return RadarRole.CLUB
-    return RadarRole.PICK if player["Player"] in set(picks["Player"]) else RadarRole.OTHER
+    return RadarRole.PICK if player["stint"] in set(picks["stint"]) else RadarRole.OTHER
 
 
 def _card_identity(role: RadarRole, club: str) -> tuple[str, str]:
@@ -179,110 +194,129 @@ def _card_identity(role: RadarRole, club: str) -> tuple[str, str]:
     return identities[role]
 
 
-def show_players(players: pd.DataFrame, picks: pd.DataFrame, club: str, position: str) -> None:
+def show_players(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario) -> None:
+    club, position = scenario.club, scenario.position
+    scoped = in_scope(players, scenario.scope)
     group = (
-        players[players["position_group"] == position]
+        scoped[scoped["position_group"] == position]
         .sort_values("score", ascending=False)
-        .drop_duplicates("Player")
-        .set_index("Player", drop=False)
+        .set_index("stint", drop=False)
     )
-    names = group["Player"].tolist()
-    default = picks["Player"].iloc[0] if not picks.empty else names[0]
-    incumbent = incumbent_for(players, club, position)
-    describe = lambda name: name if name == NO_COMPARISON else f"{name} ({group.loc[name, 'Squad']})"
+    stints = group["stint"].tolist()
+    default = picks["stint"].iloc[0] if not picks.empty else stints[0]
+    current = incumbent(players, scenario.scope, club, position)
+    describe = lambda stint: stint if stint == NO_COMPARISON else f"{stint} ({group.loc[stint, 'Squad']})"
 
     player_column, comparison_column = st.columns(2)
-    name = player_column.selectbox("Jogador", names, index=names.index(default), format_func=describe)
-    options = [NO_COMPARISON, *(other for other in names if other != name)]
-    comparison_index = options.index(incumbent) if incumbent in options else 0
+    stint = player_column.selectbox("Jogador", stints, index=stints.index(default), format_func=describe)
+    options = [NO_COMPARISON, *(other for other in stints if other != stint)]
+    comparison_index = options.index(current) if current in options else 0
     chosen = comparison_column.selectbox("Comparar com", options, index=comparison_index, format_func=describe)
     comparison = None if chosen == NO_COMPARISON else chosen
 
-    selected = [name] if comparison is None else [name, comparison]
-    profile = percentile_profile(players, position, selected)
-    role = _player_role(group.loc[name], picks, club)
+    selected = [stint] if comparison is None else [stint, comparison]
+    profile = percentile_profile(players, scenario.scope, position, selected)
+    role = _player_role(group.loc[stint], picks, club)
     comparison_role = _player_role(group.loc[comparison], picks, club) if comparison else RadarRole.CLUB
 
-    show_chart(radar_chart(profile, name, position, role, theme=NIGHT_THEME), "radar")
+    show_chart(radar_chart(profile, stint, position, role, theme=NIGHT_THEME), "radar")
     st.caption(
         "O número em cada eixo é o percentil do jogador. Leia eixo por eixo: a forma do radar muda com a "
         "ordem dos eixos. Eventos raros, como cartões vermelhos, aparecem em contagem no subtítulo."
     )
     if comparison is not None:
-        show_chart(comparison_chart(profile, name, comparison, NIGHT_THEME, role, comparison_role), "players")
+        show_chart(comparison_chart(profile, stint, comparison, NIGHT_THEME, role, comparison_role), "players")
 
     card_column, strengths_column = st.columns(2)
     symbol, label = _card_identity(role, club)
     with card_column:
-        player_card(group.loc[name].to_dict(), symbol, label)
+        player_card(group.loc[stint].to_dict(), symbol, label)
     with strengths_column:
         with st.container(border=True):
-            metric_bars("Pontos fortes", rank_player_metrics(profile, name, position).head(HIGHLIGHT_COUNT))
-            metric_bars("Menores percentis", lowest_player_metrics(profile, name).head(HIGHLIGHT_COUNT))
+            metric_bars("Pontos fortes", rank_player_metrics(profile, stint, position).head(HIGHLIGHT_COUNT))
+            metric_bars("Menores percentis", lowest_player_metrics(profile, stint).head(HIGHLIGHT_COUNT))
 
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
-        table = profile.pivot(index="label", columns="Player", values="percentile").rename_axis("Métrica (percentil)")
+        table = profile.pivot(index="label", columns="stint", values="percentile").rename_axis("Métrica (percentil)")
         digits = {column: PERCENTILE_DIGITS for column in table.columns}
         st.dataframe(styled_table(table, digits), width="stretch")
 
 
-def show_limits(report: dict[str, object]) -> None:
-    model = report["price_model"]
+def show_limits() -> None:
     with st.expander("Limitações e fontes", icon=":material/info:"):
         st.markdown(
-            f"""
-- **Cobertura:** há valores para {len(report["covered_clubs"])} dos {report["clubs_total"]} clubes; \
-o mercado tem {report["market_players"]} jogadores.
-- **Preço esperado:** o modelo explica {model["r_squared"]:.0%} da variação do valor, e a idade sozinha \
-explica {model["r_squared_age_only"]:.0%}. O erro típico é de {str(round(model["typical_error_factor"], 2)).replace(".", ",")} vezes.
-- **Nota:** mede produção estatística, e não contexto tático. Defensores de times dominantes podem ficar subavaliados.
+            """
+- **Nota:** mede produção estatística dentro da liga-temporada, e não contexto tático. Notas de ligas diferentes não \
+estão na mesma escala.
 - **Preço:** valor de mercado é uma estimativa do Transfermarkt, e não o custo real da transferência.
 - **Indicação:** é um ponto de partida para o scouting, e não uma recomendação final.
-- **Fontes:** FBref e Transfermarkt, a partir da base do projeto Esportes-2025 (Diretoria de Esportes da TAIL).
+- **Fontes:** FBref e Transfermarkt.
 """
         )
 
 
-def show_header(report: dict[str, object]) -> None:
+def show_header(scenario: Scenario) -> None:
     st.html(HERO_HTML)
     st.markdown(
-        f":green-badge[:material/sports_soccer: {LEAGUE_LABEL}] "
-        f":gray-badge[:material/timer: {MIN_MINUTES} minutos ou mais] "
-        f":orange-badge[:material/warning: Valores em {len(report['covered_clubs'])} de {report['clubs_total']} clubes]"
+        f":green-badge[:material/sports_soccer: {scope_label(*scenario.scope)}] "
+        f":gray-badge[:material/timer: {MIN_MINUTES} minutos ou mais]"
     )
 
 
-def show_scenario(players: pd.DataFrame, clubs: list[str]) -> tuple[str, pd.DataFrame, str, float]:
-    """Desenha os filtros na barra lateral e devolve o cenário escolhido."""
+def _age_filter(players: pd.DataFrame) -> tuple[float, float] | None:
+    """Faixa de idade; a faixa inteira equivale a não filtrar, e o título não a menciona."""
+    youngest, oldest = int(players["Age"].min()), int(players["Age"].max())
+    low, high = st.slider("Faixa de idade", youngest, oldest, (youngest, oldest), AGE_STEP)
+    return None if (low, high) == (youngest, oldest) else (float(low), float(high))
+
+
+def show_scenario(players: pd.DataFrame) -> tuple[Scenario, pd.DataFrame]:
+    """Desenha os filtros na barra lateral e devolve o cenário escolhido e o diagnóstico do clube."""
     with st.sidebar:
         st.subheader("Cenário", anchor=False)
-        club = st.selectbox("Clube", clubs, index=clubs.index(CASE_CLUB))
-        diagnosis = diagnose_club(players, club)
+        leagues = list(LEAGUES)
+        league = st.selectbox("Liga", leagues, index=leagues.index(CASE_LEAGUE), format_func=LEAGUES.get)
+        seasons = list(reversed(SEASONS))
+        season = st.selectbox("Temporada", seasons, index=seasons.index(CASE_SEASON), format_func=season_label)
+        scope = Scope(league, season)
+        clubs = sorted(in_scope(players, scope)["Squad"].unique())
+        club = st.selectbox("Clube", clubs, index=clubs.index(CASE_CLUB) if CASE_CLUB in clubs else 0)
+        diagnosis = diagnose_club(players, scope, club)
         position = st.selectbox(
             "Posição (começa pela mais fraca)",
             diagnosis["position_group"].tolist(),
             format_func=lambda code: POSITION_LABELS[code],
         )
-        budget = float(
-            st.slider("Orçamento (€ milhões)", BUDGET_MIN, BUDGET_MAX, int(CASE_BUDGET_EUR_M), BUDGET_STEP)
-        )
+        age_range = _age_filter(in_scope(players, scope))
+        require_sustained = st.checkbox("Exigir nota acima da média também na temporada anterior")
+        use_budget = st.toggle("Limitar ao orçamento", disabled=season != CURRENT_SEASON)
+        budget = None
+        if use_budget and season == CURRENT_SEASON:
+            budget = float(st.slider("Orçamento (€ milhões)", BUDGET_MIN, BUDGET_MAX, CASE_BUDGET_EUR_M, BUDGET_STEP))
         st.divider()
         st.markdown("**Como ler**")
         st.html(legend_html(NIGHT_THEME))
         st.divider()
         st.caption("Produto de visualização da disciplina GDCOC0096 (UFPB).")
-    return club, diagnosis, position, budget
+    return Scenario(scope, club, position, age_range, require_sustained, budget), diagnosis
 
 
 def main() -> None:
     st.set_page_config(page_title="Mercado com orçamento limitado", page_icon=":material/sports_soccer:", layout="wide")
     st.logo(str(EMBLEM_PATH), size="large")
-    players, report = load_data()
-    clubs = sorted(report["covered_clubs"])
+    players = load_data().players
 
-    club, diagnosis, position, budget = show_scenario(players, clubs)
-    picks = shortlist(players, club, position, budget)
-    show_header(report)
+    scenario, diagnosis = show_scenario(players)
+    result = shortlist(
+        players,
+        scenario.scope,
+        scenario.club,
+        scenario.position,
+        age_range=scenario.age_range,
+        budget_eur_m=scenario.budget_eur_m,
+        require_sustained=scenario.require_sustained,
+    )
+    show_header(scenario)
 
     first, second, third, fourth = st.tabs(
         [
@@ -293,14 +327,14 @@ def main() -> None:
         ]
     )
     with first:
-        show_diagnosis(players, diagnosis, club)
+        show_diagnosis(players, diagnosis, scenario)
     with second:
-        show_market(players, picks, club, position, budget, report)
+        show_market(players, result, scenario)
     with third:
-        show_decision(players, picks, club, position)
+        show_decision(players, result.picks, scenario)
     with fourth:
-        show_players(players, picks, club, position)
-    show_limits(report)
+        show_players(players, result.picks, scenario)
+    show_limits()
 
 
 if __name__ == "__main__":

@@ -87,14 +87,11 @@ def player_card(player: Mapping[str, object], symbol: str, role: str) -> None:
     As métricas têm a largura do conteúdo e quebram linha, para o valor nunca virar "€2...".
     """
     with st.container(border=True):
-        st.markdown(f"{symbol} **{player['Player']}**  \n{role}")
+        st.markdown(f"{symbol} **{player['stint']}**  \n{role}")
         st.caption(player_facts(player))
         with st.container(horizontal=True, gap="medium"):
             st.metric("Nota", format_number(player["score"]), width="content")
-            st.metric("Preço / esperado", format_number(player["price_ratio"], 2), width="content")
-        with st.container(horizontal=True, gap="medium"):
-            st.metric("Valor", format_eur_m(player["value_eur_m"]), width="content")
-            st.metric("Esperado", format_eur_m(player["expected_value_eur_m"]), width="content")
+            st.metric("Valor", format_eur_m(player.get("value_eur_m")), width="content")
 
 
 def format_metric_value(metric: str, value: float) -> str:
