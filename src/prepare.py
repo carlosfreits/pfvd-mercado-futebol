@@ -47,7 +47,8 @@ LEAGUE_LABEL = "Premier League 2024-25"
 
 NAME_SCORE_CUTOFF = 85.0
 MIN_CLUB_COVERAGE = 0.6
-IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes"]
+IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes", "player_link"]
+PLAYER_ID_PATTERN = r"/players/([0-9a-f]{8})/"
 SCOPE_COLUMNS = ["league", "season"]
 MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
 VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
@@ -92,6 +93,15 @@ def _to_number(column: pd.Series) -> pd.Series:
     return pd.to_numeric(column.astype(str).str.replace(",", "", regex=False), errors="coerce")
 
 
+def player_ids(links: pd.Series) -> pd.Series:
+    """Extrai o código do jogador no FBref, que se mantém entre temporadas e ligas.
+
+    `https://fbref.com/en/players/7a2e46a8/Alisson` vira `7a2e46a8`. O nome não serve
+    de chave: com cinco ligas e cinco temporadas, dezenas de nomes se repetem.
+    """
+    return links.astype(str).str.extract(PLAYER_ID_PATTERN, expand=False)
+
+
 def _read_fbref_season(data_dir: Path, league: str, season: str) -> pd.DataFrame:
     """Une jogadores de linha e goleiros de uma liga-temporada, marcando a origem."""
     folder = data_dir / FBREF_PLAYERS_SUBDIR / f"{league}_{season}"
@@ -114,6 +124,7 @@ def load_fbref(
         ignore_index=True,
     )
     return combined.assign(
+        player_id=player_ids(combined["player_link"]),
         minutes=_to_number(combined["minutes"]).fillna(0.0),
         Born=_to_number(combined["Born"]),
         Age=_to_number(combined["Age"]),

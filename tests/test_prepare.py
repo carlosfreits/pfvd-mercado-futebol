@@ -17,6 +17,7 @@ from src.prepare import (
     match_players,
     normalize_name,
     parse_value,
+    player_ids,
     scope_label,
     season_label,
 )
@@ -53,6 +54,12 @@ def test_scope_label_uses_display_name_and_short_season() -> None:
 def test_brasileirao_is_not_an_included_league() -> None:
     assert "Brasileirao_A" not in LEAGUES
     assert CURRENT_SEASON == SEASONS[-1] == "2024-2025"
+
+
+def test_player_ids_come_from_the_fbref_link() -> None:
+    links = pd.Series(["https://fbref.com/en/players/7a2e46a8/Alisson", "sem link"])
+    assert player_ids(links).tolist()[0] == "7a2e46a8"
+    assert pd.isna(player_ids(links).iloc[1])
 
 
 def test_normalize_name_removes_accents_and_punctuation() -> None:
@@ -215,6 +222,12 @@ def test_real_dataset_respects_minutes_and_score_range(dataset: tuple[pd.DataFra
     players, _ = dataset
     assert (players["minutes"] >= MIN_MINUTES).all()
     assert players["score"].between(0, 100).all()
+
+
+def test_real_dataset_identifies_every_player(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
+    players, _ = dataset
+    assert players["player_id"].notna().all()
+    assert (players.groupby("player_id")["Born"].nunique() <= 1).all()
 
 
 def test_real_dataset_case_club_is_in_the_case_scope(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
