@@ -244,17 +244,21 @@ def equal_weight_rank_agreement(players: pd.DataFrame) -> dict[str, float]:
     return agreement
 
 
-def percentile_profile(players: pd.DataFrame, position: str, names: list[str]) -> pd.DataFrame:
-    """Parcela da posição com resultado igual ou pior; 100 é o melhor, mesmo em métricas negativas."""
+def percentile_profile(players: pd.DataFrame, scope: Scope, position: str, stints: list[str]) -> pd.DataFrame:
+    """Parcela da posição na liga-temporada com resultado igual ou pior; 100 é o melhor, mesmo em métricas negativas.
+
+    Cada passagem é identificada pelo rótulo `stint`, único dentro da liga-temporada.
+    """
     weights = POSITION_WEIGHTS[position]
     metrics = list(weights)
-    group = players[players["position_group"] == position]
+    scoped = in_scope(players, scope)
+    group = scoped[scoped["position_group"] == position]
     values = _per_90(group, metrics)
     signs = pd.Series({metric: 1.0 if weight > 0 else -1.0 for metric, weight in weights.items()})
     ranks = values.mul(signs).rank(pct=True, method="max") * 100.0
     rows = [
         {
-            "Player": name,
+            "stint": stint,
             "metric": metric,
             "label": METRIC_LABELS[metric],
             "weight": abs(weights[metric]),
@@ -262,31 +266,31 @@ def percentile_profile(players: pd.DataFrame, position: str, names: list[str]) -
             "per_90": round(float(values.loc[index, metric]), 2),
             "season_total": float(group.loc[index, metric]) if pd.notna(group.loc[index, metric]) else 0.0,
         }
-        for name in names
-        for index in group.index[group["Player"] == name][:1]
+        for stint in stints
+        for index in group.index[group["stint"] == stint][:1]
         for metric in metrics
     ]
     return pd.DataFrame(rows)
 
 
-def rank_player_metrics(profile: pd.DataFrame, player: str, position: str) -> pd.DataFrame:
+def rank_player_metrics(profile: pd.DataFrame, stint: str, position: str) -> pd.DataFrame:
     """Ordena as métricas de produção do jogador, da mais forte para a mais fraca.
 
     Métricas negativas ficam de fora: 100 em cartões vermelhos só indica que o jogador não
     recebeu cartão, como acontece com a maioria dos laterais, e não um ponto forte.
     """
     weights = POSITION_WEIGHTS[position]
-    rows = profile[(profile["Player"] == player) & profile["metric"].map(lambda metric: weights[metric] > 0)]
+    rows = profile[(profile["stint"] == stint) & profile["metric"].map(lambda metric: weights[metric] > 0)]
     return rows.sort_values(["percentile", "weight"], ascending=False).reset_index(drop=True)
 
 
-def lowest_player_metrics(profile: pd.DataFrame, player: str) -> pd.DataFrame:
+def lowest_player_metrics(profile: pd.DataFrame, stint: str) -> pd.DataFrame:
     """Ordena as métricas do menor percentil para o maior.
 
     Eventos raros ficam de fora: um único cartão vermelho vira percentil 3, o que
     exagera a diferença para quem não recebeu nenhum. Eles aparecem como contagem.
     """
-    rows = profile[(profile["Player"] == player) & ~profile["metric"].isin(RARE_EVENT_METRICS)]
+    rows = profile[(profile["stint"] == stint) & ~profile["metric"].isin(RARE_EVENT_METRICS)]
     return rows.sort_values(["percentile", "weight"], ascending=[True, False]).reset_index(drop=True)
 
 

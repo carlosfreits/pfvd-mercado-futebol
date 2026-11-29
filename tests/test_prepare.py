@@ -288,7 +288,7 @@ def test_diagnosis_and_squad_floor_only_use_the_chosen_scope() -> None:
 
 
 def test_percentile_profile_rewards_low_values_on_negative_metrics() -> None:
-    profile = percentile_profile(add_scores(_players()), "CB", ["P11"])
+    profile = percentile_profile(add_scores(_players()), CASE_SCOPE, "CB", ["P11"])
     by_metric = profile.set_index("metric")["percentile"]
     assert by_metric["clearances"] == 100
     assert by_metric["errors"] < by_metric["clearances"]
@@ -425,3 +425,16 @@ def test_sustained_rule_weights_two_stints_by_minutes() -> None:
 
 def test_sustained_rule_finds_nobody_in_the_first_season() -> None:
     assert previous_season_scores(_history(), SEASONS[0], "FB").empty
+
+
+def test_percentile_profile_separates_homonyms_and_other_scopes() -> None:
+    first = _players(count=6)
+    first.loc[0, "stint"] = "Danilo (Clube A)"
+    first.loc[5, "stint"] = "Danilo (Clube B)"
+    other = _players(count=6, league="La_Liga")
+    other[list(POSITION_WEIGHTS["CB"])] = 0.0
+    scored = add_scores(pd.concat([first, other], ignore_index=True))
+    profile = percentile_profile(scored, CASE_SCOPE, "CB", ["Danilo (Clube A)", "Danilo (Clube B)"])
+    clearances = profile[profile["metric"] == "clearances"].set_index("stint")["percentile"]
+    assert clearances["Danilo (Clube B)"] == 100
+    assert clearances["Danilo (Clube A)"] < 50

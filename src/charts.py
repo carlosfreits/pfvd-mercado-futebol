@@ -350,7 +350,7 @@ def _rare_note(profile: pd.DataFrame, names: list[str]) -> str:
     rare = profile[profile["metric"].isin(RARE_EVENT_METRICS)]
     parts = []
     for label, rows in rare.groupby("label", sort=False):
-        totals = rows.set_index("Player")["season_total"]
+        totals = rows.set_index("stint")["season_total"]
         counts = ", ".join(f"{name.split()[-1]} {totals[name]:.0f}" for name in names if name in totals)
         parts.append(f"{label.lower()} na temporada: {counts}")
     return "Evento raro, mostrado em contagem: " + "; ".join(parts) + "." if parts else ""
@@ -370,14 +370,14 @@ def comparison_chart(
     à menos pesada, e o peso aparece no rótulo.
     """
     plotted = _plotted(profile)
-    weights = plotted[plotted["Player"] == candidate].sort_values("weight", ascending=True)
+    weights = plotted[plotted["stint"] == candidate].sort_values("weight", ascending=True)
     order = weights["label"].tolist()
     ticktext = [
         f"{label} <span style='font-size:{SMALL_FONT_SIZE}px;color:{theme.secondary_ink}'>peso {_decimal(weight)}</span>"
         for label, weight in zip(weights["label"], weights["weight"])
     ]
-    first = plotted[plotted["Player"] == candidate].set_index("label").reindex(order)
-    second = plotted[plotted["Player"] == incumbent].set_index("label").reindex(order)
+    first = plotted[plotted["stint"] == candidate].set_index("label").reindex(order)
+    second = plotted[plotted["stint"] == incumbent].set_index("label").reindex(order)
 
     figure = go.Figure()
     figure.add_scatter(
@@ -438,7 +438,7 @@ def radar_chart(
     tem significado. Para comparar dois jogadores, use `comparison_chart`.
     """
     ordered = _plotted(profile)
-    ordered = ordered[ordered["Player"] == player].sort_values("weight", ascending=False)
+    ordered = ordered[ordered["stint"] == player].sort_values("weight", ascending=False)
     percentiles = ordered["percentile"].astype(int).tolist()
     axis_labels = [
         f"{'<br>'.join(textwrap.wrap(label, RADAR_LABEL_WIDTH, break_long_words=False))}<br><b>{value}</b>"
@@ -491,5 +491,5 @@ def radar_chart(
 
 
 def _metric_wins(profile: pd.DataFrame, candidate: str, incumbent: str) -> int:
-    pivot = profile.pivot(index="metric", columns="Player", values="percentile")
+    pivot = profile.pivot(index="metric", columns="stint", values="percentile")
     return int((pivot[candidate] > pivot[incumbent]).sum())

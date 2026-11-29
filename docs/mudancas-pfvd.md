@@ -82,7 +82,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | — | Mínimo fixo de 720 minutos | Sem mudança (D10) |
 | ✅ | `PriceModel`, `fit_price_model`, `add_expected_price` | Removidos |
 | ✅ | Indicação: nota acima do elenco, cabe no orçamento e preço abaixo do esperado além do erro típico | Indicação: nota acima do elenco, minutos mínimos e faixa de idade. Opções: sustentação na temporada anterior (D9) e orçamento em 2024-25 (D11) |
-| 📋 | Funções de perfil e percentil recebem nomes | Recebem `player_id` |
+| ✅ | Funções de perfil e percentil recebem nomes | Recebem o `Scope` e o rótulo `stint` da passagem, ligado ao `player_id` |
 | 📋 | Não existe | Nota por temporada, para a evolução do jogador |
 
 ### Gráficos (`src/charts.py`)
