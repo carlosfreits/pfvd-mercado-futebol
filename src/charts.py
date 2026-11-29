@@ -103,7 +103,10 @@ PICK_LABELS = 5
 # Espaço que um nome ocupa à direita do ponto, em anos e em pontos de nota.
 LABEL_SPAN_YEARS = 2.5
 LABEL_HEIGHT_POINTS = 4.0
-MARKET_HEIGHT = 600
+MARKET_HEIGHT = 640
+FADED_OPACITY = 0.4
+OPEN_PICK_SIZE = 12
+OPEN_CONTEXT_SIZE = 8
 FIGURE_WIDTH = 960
 MARGIN_TOP = 120
 MARGIN_BOTTOM = 130
@@ -374,6 +377,26 @@ def _label_sides(ages: np.ndarray, scores: np.ndarray) -> list[str]:
     return sides
 
 
+def _open_marker(color: str, size: int) -> dict[str, object]:
+    """Círculo vazado: a forma, e não só a cor, indica que o valor é desconhecido."""
+    return {"symbol": "circle-open", "color": color, "size": size, "line": {"width": 2, "color": color}}
+
+
+def _context_layers(
+    others: pd.DataFrame, theme: ChartTheme, budget_eur_m: float | None
+) -> list[tuple[pd.DataFrame, str, dict[str, object]]]:
+    """Camadas cinza do contexto: uma só sem orçamento; com orçamento, separadas pela situação do valor."""
+    base = {"color": theme.context, "size": 9, "opacity": 0.8}
+    if budget_eur_m is None:
+        return [(others, "Outros jogadores da posição", base)]
+    value = others["value_eur_m"]
+    return [
+        (others[value <= budget_eur_m], "Outros, dentro do orçamento", base),
+        (others[value > budget_eur_m], "Acima do orçamento", {**base, "opacity": FADED_OPACITY}),
+        (others[value.isna()], "Sem valor no Transfermarkt", _open_marker(theme.context, OPEN_CONTEXT_SIZE)),
+    ]
+
+
 def _jittered_age(frame: pd.DataFrame) -> np.ndarray:
     """Idade com deslocamento pequeno e fixo, para pontos da mesma idade não se sobreporem."""
     rng = np.random.default_rng(JITTER_SEED)
@@ -388,17 +411,26 @@ def market_chart(
     position: str,
     age_range: tuple[float, float] | None = None,
     theme: ChartTheme = ARTICLE_THEME,
+    budget_eur_m: float | None = None,
+    unpriced: pd.DataFrame | None = None,
 ) -> go.Figure:
     """Nota × idade dos jogadores da posição na liga-temporada, com as regras de indicação.
 
     A idade existe para todos os jogadores e pesa no custo e na revenda; o valor de
     mercado, que só existe para parte deles, fica no hover. A linha azul é a nota média
     do elenco (quem está acima dela supera o elenco) e a faixa sombreada, a idade buscada.
+
+    Com orçamento, a forma e a opacidade mostram a situação de cada jogador: marcador
+    cheio cabe no orçamento, esmaecido está acima e vazado não tem valor conhecido.
+    `unpriced` são os que passam nas regras de desempenho mas não têm valor: aparecem
+    como círculo laranja vazado, para não sumirem.
     """
     scoped = in_scope(players, scope)
     group = scoped[scoped["position_group"] == position]
     squad = group[group["Squad"] == club]
-    others = group[(group["Squad"] != club) & ~group["stint"].isin(picks["stint"])]
+    unpriced = picks.iloc[:0] if unpriced is None else unpriced
+    shown = set(picks["stint"]) | set(unpriced["stint"])
+    others = group[(group["Squad"] != club) & ~group["stint"].isin(shown)]
     floor = squad_floor(players, scope, club, position)
 
     figure = go.Figure()
@@ -408,16 +440,19 @@ def market_chart(
             x0=age_range[0] - 0.5, x1=age_range[1] + 0.5, fillcolor=theme.grid, opacity=0.5, line_width=0, layer="below"
         )
     for frame, name, marker in (
-        (others, "Outros jogadores da posição", {"color": theme.context, "size": 9, "opacity": 0.8}),
+        *_context_layers(others, theme, budget_eur_m),
         (squad, f"Elenco do {club}", {"symbol": "diamond", "color": theme.club, "size": 14}),
+        (unpriced, "Atende às regras, sem valor conhecido", _open_marker(theme.pick, OPEN_PICK_SIZE)),
     ):
+        if frame.empty:
+            continue
         data, template = _market_hover(frame)
         figure.add_scatter(
             x=_jittered_age(frame),
             y=frame["score"],
             mode="markers",
             name=name,
-            marker={**marker, "line": {"width": 2, "color": theme.surface}},
+            marker={"line": {"width": 2, "color": theme.surface}, **marker},
             customdata=data,
             hovertemplate=template,
         )
@@ -448,22 +483,35 @@ def market_chart(
         font={"color": theme.secondary_ink, "size": SMALL_FONT_SIZE},
     )
     figure.update_xaxes(title="Idade (anos)", dtick=AGE_TICK_STEP)
-    figure.update_yaxes(title="Nota de desempenho (50 = média da posição)", range=[0, 105])
+    figure.update_yaxes(title="Nota (50 = média da posição)", range=[0, 105])
 
-    label = POSITION_LABELS[position].lower()
-    count = len(picks)
-    rules = "nota acima do elenco" + (f" e {age_range[0]:.0f} a {age_range[1]:.0f} anos" if age_range else "")
-    headline = f"{count} {'opção' if count == 1 else 'opções'} para {label}: {rules}"
-    if count == 0:
-        headline = f"Nenhuma opção para {label} atende às regras"
-    return _apply_layout(
-        figure,
-        headline,
+    rules = ["nota acima do elenco"]
+    if age_range:
+        rules.append(f"{age_range[0]:.0f} a {age_range[1]:.0f} anos")
+    if budget_eur_m is not None:
+        rules.append(f"até €{_decimal(budget_eur_m, '.0f')} mi")
+    subtitle = (
         f"{scope_label(*scope)}, jogadores com {MIN_MINUTES} minutos ou mais. Os {PICK_LABELS} indicados de maior nota "
-        "têm o nome no gráfico; <br>os demais aparecem ao passar o cursor, com o valor de mercado quando existe.",
-        height=MARKET_HEIGHT,
-        theme=theme,
+        "têm o nome no gráfico; <br>os demais aparecem ao passar o cursor, com o valor de mercado quando existe."
     )
+    if budget_eur_m is not None:
+        verb = "atende" if len(unpriced) == 1 else "atendem"
+        subtitle += (
+            "<br>Valor do Transfermarkt (2025): esmaecido está acima do orçamento e vazado não tem valor. "
+            f"{len(unpriced)} {verb} às regras sem valor conhecido."
+        )
+    return _apply_layout(
+        figure, _market_headline(len(picks), position, rules), subtitle, height=MARKET_HEIGHT, theme=theme
+    )
+
+
+def _market_headline(count: int, position: str, rules: list[str]) -> str:
+    """Título com a conclusão: quantas opções e por quais regras, como em "3 opções para lateral: A, B e C"."""
+    label = POSITION_LABELS[position].lower()
+    if count == 0:
+        return f"Nenhuma opção para {label} atende às regras"
+    joined = rules[0] if len(rules) == 1 else f"{', '.join(rules[:-1])} e {rules[-1]}"
+    return f"{count} {'opção' if count == 1 else 'opções'} para {label}: {joined}"
 
 
 def _role_style(role: RadarRole, theme: ChartTheme) -> tuple[str, str]:

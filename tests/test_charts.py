@@ -7,11 +7,13 @@ import pytest
 from src.charts import (
     AGE_JITTER,
     ARTICLE_THEME,
+    FADED_OPACITY,
     MISSING_CELL,
     NIGHT_THEME,
     _cell_ink,
     _contrast,
     _diverging_rgb,
+    _market_headline,
     _rgb,
     diagnosis_chart,
     diagnosis_history_chart,
@@ -104,3 +106,23 @@ def test_market_chart_plots_score_by_age_with_the_squad_floor(players: pd.DataFr
     plotted = next(trace for trace in figure.data if trace.name == "Indicados pelas regras")
     assert len(plotted.x) == len(picks)
     assert all(abs(x - age) <= AGE_JITTER for x, age in zip(plotted.x, picks["Age"]))
+
+
+def test_market_chart_with_budget_separates_value_situations(players: pd.DataFrame) -> None:
+    values = np.where(players.index % 3 == 0, np.nan, np.where(players.index % 3 == 1, 5.0, 80.0))
+    priced = players.assign(value_eur_m=values)
+    result = shortlist(priced, CASE, CLUB, "FB", budget_eur_m=20.0)
+    figure = market_chart(priced, CASE, result.picks, CLUB, "FB", None, NIGHT_THEME, 20.0, result.unpriced)
+    names = {trace.name: trace for trace in figure.data}
+    assert names["Acima do orçamento"].marker.opacity == FADED_OPACITY
+    assert names["Sem valor no Transfermarkt"].marker.symbol == "circle-open"
+    if not result.unpriced.empty:
+        assert names["Atende às regras, sem valor conhecido"].marker.symbol == "circle-open"
+    assert "até €20 mi" in figure.layout.meta["headline"] or figure.layout.meta["headline"].startswith("Nenhuma")
+
+
+def test_market_headline_lists_every_rule() -> None:
+    assert _market_headline(2, "FB", ["nota acima do elenco", "18 a 30 anos", "até €25 mi"]) == (
+        "2 opções para lateral: nota acima do elenco, 18 a 30 anos e até €25 mi"
+    )
+    assert _market_headline(1, "CB", ["nota acima do elenco"]) == "1 opção para zagueiro: nota acima do elenco"
