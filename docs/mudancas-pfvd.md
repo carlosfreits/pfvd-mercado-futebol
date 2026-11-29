@@ -95,7 +95,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | ✅ | Mercado | Nota × valor (log), com orçamento e traço até o preço esperado | Nota × idade, com média do elenco, faixa de idade e indicados destacados. O valor aparece no hover. Com o orçamento ligado, o marcador indica a situação: dentro (normal), acima (esmaecido) ou sem valor (vazado). | São duas variáveis numéricas, e a idade existe para todos e pesa no custo e na revenda. A forma repete a cor, para que quem não tem valor fique visível sem depender só da cor. |
 | ✅ | Mercado em outras ligas | Não existe | Um painel por liga, com o eixo da nota igual em todos; destaques com nota 70 ou mais na própria liga | A nota é relativa à liga, e painéis separados evitam sugerir uma comparação direta |
 | ✅ | Evolução do jogador | Não existe | Linha da nota por temporada, interrompida quando o jogador muda de liga ou fica uma temporada sem nota, com o nome da liga em cada trecho | Série temporal pede linha. A interrupção mostra a troca de referência. |
-| 📋 | Decisão (*dumbbell*) e radar | Por nome | Por `player_id`, com a mesma forma | Já estavam justificados na ECVD |
+| ✅ | Decisão (*dumbbell*) e radar | Por nome | Por `player_id`, com a mesma forma | Já estavam justificados na ECVD |
 
 ### Dashboard (`app.py`, `src/ui.py`)
 

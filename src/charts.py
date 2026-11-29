@@ -690,13 +690,24 @@ def _plotted(profile: pd.DataFrame) -> pd.DataFrame:
     return profile[~profile["metric"].isin(RARE_EVENT_METRICS)]
 
 
+def short_name(stint: str) -> str:
+    """Sobrenome para textos curtos, sem o clube que o rótulo ganha entre parênteses em homônimos.
+
+    `Djed Spence` vira `Spence`; `Danilo (Juventus)` vira `Danilo (Juventus)`, porque o
+    nome sozinho não distingue os dois Danilos.
+    """
+    if "(" in stint:
+        return stint
+    return stint.split()[-1]
+
+
 def _rare_note(profile: pd.DataFrame, names: list[str]) -> str:
     """Resume em contagens os eventos raros que ficam fora dos gráficos de percentil."""
     rare = profile[profile["metric"].isin(RARE_EVENT_METRICS)]
     parts = []
     for label, rows in rare.groupby("label", sort=False):
         totals = rows.set_index("stint")["season_total"]
-        counts = ", ".join(f"{name.split()[-1]} {totals[name]:.0f}" for name in names if name in totals)
+        counts = ", ".join(f"{short_name(name)} {totals[name]:.0f}" for name in names if name in totals)
         parts.append(f"{label.lower()} na temporada: {counts}")
     return "Evento raro, mostrado em contagem: " + "; ".join(parts) + "." if parts else ""
 
@@ -823,7 +834,10 @@ def radar_chart(
     strongest = [
         label[0].lower() + label[1:] for label in rank_player_metrics(profile, player, position)["label"].head(2)
     ]
-    subtitle = "Percentis entre os jogadores da posição com 720 minutos ou mais. Anéis a cada 25; 100 é o melhor."
+    subtitle = (
+        f"Percentis entre os jogadores da posição na mesma liga-temporada, com {MIN_MINUTES} minutos ou mais."
+        "<br>Anéis a cada 25; 100 é o melhor."
+    )
     note = _rare_note(profile, [player])
     _apply_layout(
         figure,
