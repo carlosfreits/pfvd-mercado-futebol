@@ -70,6 +70,7 @@ TEAM_COLUMNS = {
     "possession_std": "possession",
 }
 SCOPE_COLUMNS = ["league", "season"]
+MINUTES_PER_GAME = 90
 MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
 VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
 UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
@@ -168,7 +169,16 @@ def load_teams(
         for season in seasons
     ]
     teams = pd.concat(frames, ignore_index=True)
-    return teams[[*SCOPE_COLUMNS, *TEAM_COLUMNS.values()]].sort_values([*SCOPE_COLUMNS, "rank"], ignore_index=True)
+    teams = teams.assign(possible_minutes=teams["games"] * MINUTES_PER_GAME)
+    return teams[[*SCOPE_COLUMNS, *TEAM_COLUMNS.values(), "possible_minutes"]].sort_values(
+        [*SCOPE_COLUMNS, "rank"], ignore_index=True
+    )
+
+
+def possible_minutes(teams: pd.DataFrame) -> dict[str, int]:
+    """Minutos que um jogador poderia ter jogado em cada liga-temporada: 3.420 com 38 rodadas, 3.060 com 34."""
+    by_scope = teams.groupby(SCOPE_COLUMNS)["possible_minutes"].max()
+    return {f"{league}/{season}": int(minutes) for (league, season), minutes in by_scope.items()}
 
 
 def load_transfermarkt(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
@@ -252,6 +262,7 @@ def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
         "case_club": CASE_CLUB,
         "players_rated": int(len(stints)),
         "player_position_rows": int(len(players)),
+        "possible_minutes": possible_minutes(teams),
         "rated_by_scope": {
             f"{league}/{season}": int(count) for (league, season), count in stints.groupby(SCOPE_COLUMNS).size().items()
         },

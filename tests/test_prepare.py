@@ -22,6 +22,7 @@ from src.prepare import (
     normalize_name,
     parse_value,
     player_ids,
+    possible_minutes,
     scope_label,
     season_label,
 )
@@ -280,3 +281,16 @@ def test_real_dataset_teams_match_the_player_clubs(dataset: Dataset) -> None:
     teams = dataset.teams.groupby(["league", "season"])["Squad"].apply(set)
     for scope, squads in clubs.items():
         assert squads <= teams[scope], scope
+
+
+def test_possible_minutes_come_from_games_played() -> None:
+    teams = pd.DataFrame(
+        {"league": ["Bundesliga", "Premier_League"], "season": ["2024-2025"] * 2, "possible_minutes": [3060, 3420]}
+    )
+    assert possible_minutes(teams) == {"Bundesliga/2024-2025": 3060, "Premier_League/2024-2025": 3420}
+
+
+def test_real_dataset_reports_possible_minutes(dataset: Dataset) -> None:
+    minutes = dataset.report["possible_minutes"]
+    assert minutes["Premier_League/2024-2025"] == 3420
+    assert minutes["Bundesliga/2024-2025"] == 3060
