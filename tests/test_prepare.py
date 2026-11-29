@@ -17,6 +17,7 @@ from src.prepare import (
     SEASONS,
     Dataset,
     build_dataset,
+    check_clubs,
     load_fbref,
     match_players,
     normalize_name,
@@ -294,3 +295,11 @@ def test_real_dataset_reports_possible_minutes(dataset: Dataset) -> None:
     minutes = dataset.report["possible_minutes"]
     assert minutes["Premier_League/2024-2025"] == 3420
     assert minutes["Bundesliga/2024-2025"] == 3060
+
+
+def test_check_clubs_stops_on_a_club_missing_from_the_table() -> None:
+    teams = pd.DataFrame({"league": ["Premier_League"], "season": ["2024-2025"], "Squad": ["Brentford"]})
+    players = teams.assign(Squad=["Brentford FC"])
+    with pytest.raises(ValueError, match="Brentford FC"):
+        check_clubs(players, teams)
+    check_clubs(teams, teams)

@@ -38,7 +38,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] Converter os números com vírgula de milhar (ex.: `"2,508"`) e unir jogadores de linha e goleiros 🧪
 - [x] Guardar os minutos possíveis de cada liga-temporada (3.420 ou 3.060)
 - [x] Ler `data/FbRef_squads/<Liga>/<Temporada>_teams.csv`, ignorar 2019-20 e gerar `teams.csv` com posição na tabela, pontos, posse, xG e xGA
-- [ ] Checar que os clubes dos arquivos de jogadores e de times coincidem em cada liga-temporada 🧪
+- [x] Checar que os clubes dos arquivos de jogadores e de times coincidem em cada liga-temporada 🧪
 - [ ] Gerar `data/processed/players.csv` com uma linha por jogador, liga, temporada, clube e posição
 
 ## Etapa 2. Nota e regras (`src/rating.py`)

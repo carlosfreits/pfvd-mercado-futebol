@@ -175,6 +175,19 @@ def load_teams(
     )
 
 
+def check_clubs(players: pd.DataFrame, teams: pd.DataFrame) -> None:
+    """Interrompe o pipeline se algum clube dos jogadores não estiver na classificação da mesma liga-temporada.
+
+    Os dois arquivos vêm do FBref e usam o mesmo nome de clube. Uma diferença indica
+    arquivo trocado ou incompleto, e seguir adiante esconderia o erro nos gráficos.
+    """
+    known = set(teams[[*SCOPE_COLUMNS, "Squad"]].itertuples(index=False, name=None))
+    seen = set(players[[*SCOPE_COLUMNS, "Squad"]].itertuples(index=False, name=None))
+    missing = sorted(seen - known)
+    if missing:
+        raise ValueError(f"Clubes sem classificação na mesma liga-temporada: {missing}")
+
+
 def possible_minutes(teams: pd.DataFrame) -> dict[str, int]:
     """Minutos que um jogador poderia ter jogado em cada liga-temporada: 3.420 com 38 rodadas, 3.060 com 34."""
     by_scope = teams.groupby(SCOPE_COLUMNS)["possible_minutes"].max()
@@ -255,6 +268,7 @@ def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
     """Executa o pipeline e devolve jogadores, times e o relatório de cobertura."""
     players = add_scores(load_fbref(data_dir))
     teams = load_teams(data_dir)
+    check_clubs(players, teams)
     stints = players.drop_duplicates([*SCOPE_COLUMNS, "Player", "Squad"])
     report: dict[str, object] = {
         "leagues": {league: LEAGUES[league] for league in LEAGUES},
