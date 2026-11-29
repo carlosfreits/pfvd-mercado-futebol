@@ -6,7 +6,14 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.transfermarkt import FORMAT_EN, FORMAT_PT, TRANSFERMARKT_SUBDIR, parse_value, read_transfermarkt
+from src.transfermarkt import (
+    FORMAT_EN,
+    FORMAT_PT,
+    TRANSFERMARKT_SUBDIR,
+    parse_value,
+    player_table,
+    read_transfermarkt,
+)
 
 COLUMNS = ["", "Name", "ID", "Value", "Value last updated", "DOB", "Age", "Height (m)", "Nationality", "Position", "Team"]
 
@@ -52,3 +59,28 @@ def test_parse_value_converts_both_formats_to_millions(raw: str, source_format: 
 )
 def test_parse_value_rejects_values_outside_the_format(raw: object, source_format: str) -> None:
     assert math.isnan(parse_value(raw, source_format))
+
+
+def _raw(rows: list[dict[str, object]]) -> pd.DataFrame:
+    base = {"Value last updated": None, "DOB": None, "Age": 25, "Height (m)": 1.8, "Nationality": "X",
+            "Position": "Centre-Back", "Team": "Clube", "league": "Premier_League", "season": "2024-2025"}
+    return pd.DataFrame([{**base, **row} for row in rows])
+
+
+def test_player_table_keeps_one_informative_row_per_id() -> None:
+    raw = _raw([
+        {"ID": 1, "Name": "Casemiro", "Value": "€10.00m", "Value last updated": "May 30, 2025", "DOB": "Feb 23, 1992",
+         "Position": "Posição não encontrada", "source_format": FORMAT_EN},
+        {"ID": 1, "Name": "Casemiro", "Value": "€10.00m", "Value last updated": "May 30, 2025", "DOB": "Feb 23, 1992",
+         "Position": "Defensive Midfield", "source_format": FORMAT_EN, "league": "La_Liga", "season": "2021-2022"},
+        {"ID": 1, "Name": "Casemiro", "Value": "€10.00", "Position": "Volante", "source_format": FORMAT_PT},
+        {"ID": 2, "Name": "Nome não encontrado", "Value": None, "source_format": FORMAT_PT},
+        {"ID": 3, "Name": "Sem Posição", "Value": "€200", "Position": "Posição não encontrada", "source_format": FORMAT_PT},
+    ])
+    table = player_table(raw).set_index("ID")
+    assert list(table.index) == [1, 3]
+    assert table.loc[1, "Position"] == "Defensive Midfield"
+    assert table.loc[1, "value_eur_m"] == 10.0
+    assert table.loc[1, "leagues"] == "La_Liga;Premier_League"
+    assert pd.isna(table.loc[3, "Position"])
+    assert table.loc[3, "value_eur_m"] == pytest.approx(0.2)

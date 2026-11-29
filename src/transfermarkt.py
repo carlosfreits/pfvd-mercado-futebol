@@ -31,6 +31,9 @@ EN_VALUE = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
 PT_MILLIONS = re.compile(r"^€(\d+\.\d+)$")
 PT_THOUSANDS = re.compile(r"^€(\d+)$")
 UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
+NAME_NOT_FOUND = "Nome não encontrado"
+POSITION_NOT_FOUND = "Posição não encontrada"
+DATE_FORMAT = "%b %d, %Y"
 
 
 def parse_value(raw: object, source_format: str) -> float:
@@ -69,3 +72,26 @@ def read_transfermarkt(data_dir: Path, leagues: Iterable[str] = LEAGUES) -> pd.D
             raw = pd.read_csv(path).drop(columns="Unnamed: 0", errors="ignore")
             frames.append(raw.assign(league=league, season=path.parent.name, source_format=file_format(raw)))
     return pd.concat(frames, ignore_index=True)
+
+
+def player_table(raw: pd.DataFrame) -> pd.DataFrame:
+    """Reduz as leituras a uma linha por jogador (`ID`), com o valor em milhões de euros.
+
+    Cerca de metade das linhas repete o mesmo `ID`, uma delas com "Posição não
+    encontrada". Fica a linha mais informativa: formato inglês (tem data de nascimento e
+    data do valor), posição conhecida, valor preenchido e valor mais recente. A coluna
+    `leagues` guarda todas as ligas em que o jogador aparece, para a junção com o FBref.
+    """
+    named = raw[raw["Name"].notna() & (raw["Name"] != NAME_NOT_FOUND)]
+    rows = named.assign(
+        Position=named["Position"].mask(named["Position"] == POSITION_NOT_FOUND),
+        value_eur_m=[parse_value(value, fmt) for value, fmt in zip(named["Value"], named["source_format"], strict=True)],
+        value_updated=pd.to_datetime(named["Value last updated"], format=DATE_FORMAT, errors="coerce"),
+        is_en=named["source_format"] == FORMAT_EN,
+    )
+    leagues = rows.groupby("ID")["league"].agg(lambda values: ";".join(sorted(set(values))))
+    best = rows.assign(
+        has_position=rows["Position"].notna(), has_value=rows["value_eur_m"].notna()
+    ).sort_values(["is_en", "has_position", "has_value", "value_updated"], ascending=False, na_position="last")
+    table = best.drop_duplicates("ID").set_index("ID").assign(leagues=leagues)
+    return table.drop(columns=["is_en", "has_position", "has_value", "league", "season"]).reset_index()
