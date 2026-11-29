@@ -90,7 +90,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | Status | Gráfico | Antes | Depois | Justificativa |
 |---|---|---|---|---|
 | ✅ | Diagnóstico | Pontos por posição com a mediana; subtítulo fixo na Premier League 2024-25 | Mesmo gráfico, com liga e temporada escolhidas | Posição numa escala comum é o canal mais preciso (Cleveland e McGill) |
-| 📋 | Diagnóstico no tempo | Não existe | Mapa de calor posição × temporada, escala divergente centrada em zero e valor escrito na célula | Mostra se a fraqueza é crônica ou pontual. A cor é menos precisa, e o número compensa. |
+| ✅ | Diagnóstico no tempo | Não existe | Mapa de calor posição × temporada, escala divergente centrada em zero e valor escrito na célula | Mostra se a fraqueza é crônica ou pontual. A cor é menos precisa, e o número compensa. |
 | 📋 | Mercado | Nota × valor (log), com orçamento e traço até o preço esperado | Nota × idade, com média do elenco, faixa de idade e indicados destacados. O valor aparece no hover. Com o orçamento ligado, o marcador indica a situação: dentro (normal), acima (esmaecido) ou sem valor (vazado). | São duas variáveis numéricas, e a idade existe para todos e pesa no custo e na revenda. A forma repete a cor, para que quem não tem valor fique visível sem depender só da cor. |
 | 📋 | Mercado em outras ligas | Não existe | Um painel por liga, com o eixo da nota igual em todos | A nota é relativa à liga, e painéis separados evitam sugerir uma comparação direta |
 | 📋 | Evolução do jogador | Não existe | Linha da nota por temporada, interrompida quando o jogador muda de liga | Série temporal pede linha. A interrupção mostra a troca de referência. |
@@ -125,6 +125,7 @@ A preencher durante a implementação, com os valores gerados pelo código e nã
 - Taxa de junção FBref ↔ Transfermarkt: 4.095 ligações (3.167 de confiança alta e 928 de média) entre 4.976 jogadores do Transfermarkt. Entre as passagens com 720 minutos ou mais, 79% têm ligação e 76% têm valor; por liga-temporada, a ligação vai de 67% a 90%. Em 2024-25, o valor é conhecido em 73% (Bundesliga), 75% (La Liga e Ligue 1), 82% (Serie A) e 87% (Premier League) das passagens. Detalhe em `coverage.json` → `transfermarkt`.
 - Precisão da junção na amostra conferida à mão: **100 de 100 ligações corretas** (60 de confiança alta e 40 de média). A taxa de erro provavelmente fica abaixo de 3%. Método e amostra completa em [validacao-juncao.md](validacao-juncao.md).
 - Concordância (correlação de postos) entre a nota com pesos e sem pesos, nas 25 ligas-temporadas: mediana de 0,93 a 0,99 conforme a posição; o menor valor é 0,86, em volantes. O ordenamento quase não depende dos pesos escolhidos.
+- Diagnóstico no tempo do Brentford (Premier League): a lateral ficou abaixo da mediana em 3 das 4 temporadas do clube na liga (−9,9 em 2021-22, −5,3 em 2022-23, +6,8 em 2023-24 e −14,2 em 2024-25). A fraqueza é crônica, e não pontual.
 - Indicações do caso Brentford na nova versão, comparadas com as da ECVD
 
 ---

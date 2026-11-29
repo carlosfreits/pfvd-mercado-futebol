@@ -23,11 +23,12 @@ import plotly.graph_objects as go
 from src.rating import (
     MIN_MINUTES,
     POSITION_LABELS,
+    POSITION_WEIGHTS,
     RARE_EVENT_METRICS,
     rank_player_metrics,
     squad_floor,
 )
-from src.scope import Scope, in_scope, scope_label
+from src.scope import LEAGUES, Scope, in_scope, scope_label, season_label
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,12 @@ class ChartTheme:
     font: str
     focus: str = "#2bab95"
     second_player: str = "#b04c9a"
+    # Escala divergente do diagnóstico no tempo: vermelho abaixo da mediana, cinza neutro
+    # no zero e azul acima. Os polos vêm da paleta de referência e foram validados para
+    # daltonismo e contraste nos dois fundos.
+    below: str = "#ec4647"
+    neutral: str = "#efefef"
+    above: str = "#257de0"
 
 
 class RadarRole(Enum):
@@ -83,6 +90,9 @@ NIGHT_THEME = ChartTheme(
     surface="#0b1f17",
     hover_background="#12301f",
     font="Barlow, system-ui, sans-serif",
+    below="#eb6263",
+    neutral="#383838",
+    above="#338ced",
 )
 
 VALUE_TICKS = [1, 2, 5, 10, 20, 50, 100, 200]
@@ -109,6 +119,13 @@ MEDIAN_PERCENTILE = 50
 DOT_ROW_PX = 56
 DOT_MIN_HEIGHT = 440
 DOT_EXTRA_PX = 220
+# Diferenças maiores que isto (em pontos de nota) saturam a cor; o número da célula segue exato.
+HEATMAP_LIMIT = 30.0
+HEATMAP_ROW_PX = 52
+HEATMAP_EXTRA_PX = 170
+HEATMAP_MARGIN_BOTTOM = 24
+CELL_GAP_PX = 2
+MISSING_CELL = "–"
 
 
 def _decimal(value: float, pattern: str = ".1f") -> str:
@@ -214,6 +231,117 @@ def diagnosis_chart(
         height=540,
         theme=theme,
     )
+
+
+def _rgb(color: str) -> np.ndarray:
+    return np.array([int(color[index : index + 2], 16) for index in (1, 3, 5)], dtype=float)
+
+
+def _luminance(rgb: np.ndarray) -> float:
+    channels = rgb / 255.0
+    linear = np.where(channels <= 0.03928, channels / 12.92, ((channels + 0.055) / 1.055) ** 2.4)
+    return float(linear @ np.array([0.2126, 0.7152, 0.0722]))
+
+
+def _contrast(first: np.ndarray, second: np.ndarray) -> float:
+    light, dark = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def _diverging_rgb(value: float, theme: ChartTheme) -> np.ndarray:
+    """Cor da célula: interpola do neutro até o polo, proporcional à diferença, como faz o Plotly."""
+    share = min(abs(value), HEATMAP_LIMIT) / HEATMAP_LIMIT
+    pole = theme.above if value > 0 else theme.below
+    return _rgb(theme.neutral) + share * (_rgb(pole) - _rgb(theme.neutral))
+
+
+def _cell_ink(value: float, theme: ChartTheme) -> str:
+    """Escolhe, entre a tinta do tema e a cor do fundo, a de maior contraste com a célula."""
+    if pd.isna(value):
+        return theme.secondary_ink
+    cell = _diverging_rgb(value, theme)
+    return max((theme.ink, theme.surface), key=lambda ink: _contrast(_rgb(ink), cell))
+
+
+def diagnosis_history_chart(
+    history: pd.DataFrame, scope: Scope, club: str, theme: ChartTheme = ARTICLE_THEME
+) -> go.Figure:
+    """Mapa de calor posição × temporada com a diferença do clube para a mediana da posição na liga.
+
+    Responde se a fraqueza é crônica ou pontual. A cor é um canal menos preciso que a
+    posição, então cada célula traz o número; a escala é divergente e centrada em zero.
+    Células vazias (traço) são temporadas fora da liga ou sem jogador com 720 minutos.
+    """
+    positions = list(POSITION_WEIGHTS)
+    seasons = list(dict.fromkeys(history["season"]))
+    grid = history.set_index(["position_group", "season"])
+    gaps = grid["gap"].unstack("season").reindex(index=positions, columns=seasons)
+    details = grid[["club_score", "league_median", "club_players"]]
+    customdata = [
+        [details.loc[(position, season)].tolist() for season in seasons] for position in positions
+    ]
+    labels = [POSITION_LABELS[position] for position in positions]
+    columns = [
+        f"<b>{season_label(season)}</b>" if season == scope.season else season_label(season) for season in seasons
+    ]
+
+    figure = go.Figure()
+    figure.add_heatmap(
+        z=gaps.to_numpy(),
+        x=columns,
+        y=labels,
+        zmid=0,
+        zmin=-HEATMAP_LIMIT,
+        zmax=HEATMAP_LIMIT,
+        colorscale=[[0.0, theme.below], [0.5, theme.neutral], [1.0, theme.above]],
+        xgap=CELL_GAP_PX,
+        ygap=CELL_GAP_PX,
+        customdata=customdata,
+        hovertemplate=(
+            f"%{{y}}, %{{x}}<br>{club}: %{{customdata[0]:.1f}} × mediana %{{customdata[1]:.1f}}"
+            "<br>Diferença: %{z:+.1f} com %{customdata[2]:.0f} jogador(es)<extra></extra>"
+        ),
+        hoverongaps=False,
+        colorbar={
+            "title": {"text": "Diferença", "side": "top"},
+            "tickvals": [-HEATMAP_LIMIT, 0, HEATMAP_LIMIT],
+            "ticktext": [f"−{HEATMAP_LIMIT:.0f} ou menos", "0", f"+{HEATMAP_LIMIT:.0f} ou mais"],
+            "thickness": 12,
+            "outlinewidth": 0,
+        },
+    )
+    for row, position in enumerate(positions):
+        for column, season in enumerate(seasons):
+            value = gaps.loc[position, season]
+            figure.add_annotation(
+                x=columns[column],
+                y=labels[row],
+                text=MISSING_CELL if pd.isna(value) else _decimal(value, "+.1f"),
+                showarrow=False,
+                font={"size": BASE_FONT_SIZE, "color": _cell_ink(value, theme)},
+            )
+    figure.update_xaxes(side="top", showgrid=False)
+    figure.update_yaxes(autorange="reversed", showgrid=False)
+
+    below = (gaps < 0).sum(axis=1)
+    seen = gaps.notna().sum(axis=1)
+    worst = below.idxmax() if seen.sum() else None
+    if worst is None:
+        headline = f"Sem diagnóstico do {club} na {LEAGUES[scope.league]}"
+    else:
+        headline = (
+            f"{POSITION_LABELS[worst]}: abaixo da mediana em {below[worst]} de {seen[worst]} temporadas do {club}"
+        )
+    _apply_layout(
+        figure,
+        headline,
+        f"Nota do {club} na posição (média ponderada por minutos) menos a mediana da {LEAGUES[scope.league]}. "
+        f"<br>Azul: acima da mediana; vermelho: abaixo. {MISSING_CELL}: fora da liga ou sem jogador com {MIN_MINUTES} minutos.",
+        height=HEATMAP_ROW_PX * len(positions) + HEATMAP_EXTRA_PX,
+        theme=theme,
+    )
+    # Sem legenda horizontal embaixo: a escala de cor fica à direita.
+    return figure.update_layout(margin={"b": HEATMAP_MARGIN_BOTTOM})
 
 
 def market_chart(

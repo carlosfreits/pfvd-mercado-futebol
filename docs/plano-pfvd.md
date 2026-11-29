@@ -77,7 +77,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. Manter as identidades fixas: clube em azul ◆, indicado em laranja ●, liga em cinza.
 
 - [x] **Diagnóstico:** tirar "Premier League 2024-25" do subtítulo e usar a liga e a temporada escolhidas
-- [ ] **Novo, Diagnóstico ao longo do tempo:** mapa de calor posição × temporada com a diferença do clube para a mediana, em escala divergente centrada em zero e com o número em cada célula. Células sem dado (ex.: temporada fora da liga) ficam vazias e marcadas.
+- [x] **Novo, Diagnóstico ao longo do tempo:** mapa de calor posição × temporada com a diferença do clube para a mediana, em escala divergente centrada em zero e com o número em cada célula. Células sem dado (ex.: temporada fora da liga) ficam vazias e marcadas.
 - [ ] **Mercado:** o eixo horizontal passa do valor (escala log) para a **idade**. Manter a linha da média do elenco, sombrear a faixa de idade escolhida e destacar os indicados. O valor do Transfermarkt aparece no hover, quando existir.
 - [ ] **Mercado com orçamento ligado:** marcador normal para quem está dentro do orçamento, esmaecido para quem está acima e vazado para quem não tem valor, com essa categoria escrita na legenda. A forma repete a informação da cor, para não depender só dela.
 - [ ] **Mercado com outras ligas:** um painel por liga, com o eixo da nota igual em todos e o aviso de que a nota é relativa a cada liga

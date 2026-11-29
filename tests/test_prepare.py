@@ -26,6 +26,7 @@ from src.rating import (
     add_scores,
     agreement_summary,
     diagnose_club,
+    diagnosis_history,
     equal_weight_rank_agreement,
     listed_positions,
     percentile_profile,
@@ -436,3 +437,24 @@ def test_real_dataset_links_are_one_to_one(dataset: Dataset) -> None:
     links = dataset.tm_links
     assert links["player_id"].is_unique and links["tm_id"].is_unique
     assert set(links["tm_id"]) <= set(dataset.tm_players["tm_id"])
+
+
+def test_diagnosis_of_a_club_outside_the_scope_is_empty() -> None:
+    players = _scoped([{"position_group": "FB", "minutes": 1000.0, "Squad": "X", "score": 60.0}])
+    assert diagnose_club(players, CASE_SCOPE, "Recém-promovido").empty
+
+
+def test_diagnosis_history_keeps_seasons_without_the_club_as_gaps() -> None:
+    base = {"position_group": "FB", "minutes": 1000.0}
+    players = pd.concat(
+        [
+            _scoped([{**base, "Squad": "Caso", "score": 40.0}, {**base, "Squad": "X", "score": 60.0}]),
+            _scoped([{**base, "Squad": "X", "score": 60.0}], Scope("Premier_League", "2023-2024")),
+        ],
+        ignore_index=True,
+    )
+    history = diagnosis_history(players, "Premier_League", "Caso").set_index(["season", "position_group"])
+    assert len(history) == len(SEASONS) * len(POSITION_WEIGHTS)
+    assert history.loc[("2024-2025", "FB"), "gap"] == -10.0
+    assert pd.isna(history.loc[("2023-2024", "FB"), "gap"])
+    assert history.loc[("2023-2024", "FB"), "label"] == "Lateral"

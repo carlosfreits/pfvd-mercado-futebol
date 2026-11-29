@@ -4,9 +4,19 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.charts import NIGHT_THEME, diagnosis_chart
-from src.rating import MIN_MINUTES, POSITION_WEIGHTS, add_scores, diagnose_club
-from src.scope import Scope
+from src.charts import (
+    ARTICLE_THEME,
+    MISSING_CELL,
+    NIGHT_THEME,
+    _cell_ink,
+    _contrast,
+    _diverging_rgb,
+    _rgb,
+    diagnosis_chart,
+    diagnosis_history_chart,
+)
+from src.rating import MIN_MINUTES, POSITION_WEIGHTS, add_scores, diagnose_club, diagnosis_history
+from src.scope import SEASONS, Scope
 
 CASE = Scope("Premier_League", "2024-2025")
 CLUB = "Caso"
@@ -54,3 +64,21 @@ def test_diagnosis_subtitle_names_the_chosen_scope(players: pd.DataFrame) -> Non
     other = Scope("Premier_League", "2023-2024")
     figure = diagnosis_chart(players, other, diagnose_club(players, other, CLUB), CLUB, theme=NIGHT_THEME)
     assert "Premier League 2023-24" in figure.layout.meta["subtitle"]
+
+
+def test_diagnosis_history_marks_gaps_and_writes_every_number() -> None:
+    players = _synthetic(seasons=("2023-2024", "2024-2025"))
+    history = diagnosis_history(players, "Premier_League", CLUB)
+    figure = diagnosis_history_chart(history, CASE, CLUB, theme=NIGHT_THEME)
+    texts = [annotation.text for annotation in figure.layout.annotations]
+    assert len(texts) == len(POSITION_WEIGHTS) * len(SEASONS)
+    assert texts.count(MISSING_CELL) == len(POSITION_WEIGHTS) * len(SEASONS) - 2 * len(POSITIONS)
+    heatmap = figure.data[0]
+    assert heatmap.zmid == 0 and heatmap.zmin == -heatmap.zmax
+
+
+@pytest.mark.parametrize("value", [-40.0, -5.0, 0.0, 5.0, 40.0])
+def test_cell_numbers_keep_readable_contrast(value: float) -> None:
+    for theme in (NIGHT_THEME, ARTICLE_THEME):
+        ink = _cell_ink(value, theme)
+        assert _contrast(_rgb(ink), _diverging_rgb(value, theme)) >= 4.5

@@ -21,7 +21,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from src.scope import CURRENT_SEASON, SCOPE_COLUMNS, Scope, in_scope, previous_season
+from src.scope import CURRENT_SEASON, SCOPE_COLUMNS, SEASONS, Scope, in_scope, previous_season
 
 MIN_MINUTES = 720
 BASE_SCORE = 50.0
@@ -123,6 +123,8 @@ POSITION_LABELS = {
     "AM": "Meia-atacante / atacante",
     "WM": "Ponta",
 }
+
+DIAGNOSIS_COLUMNS = ["position_group", "label", "club_score", "league_median", "gap", "club_players"]
 
 METRIC_LABELS = {
     "gk_clean_sheets": "Jogos sem sofrer gol",
@@ -393,7 +395,19 @@ def diagnose_club(players: pd.DataFrame, scope: Scope, club: str) -> pd.DataFram
                 "club_players": len(squad),
             }
         )
-    return pd.DataFrame(rows).sort_values("gap").reset_index(drop=True)
+    return pd.DataFrame(rows, columns=DIAGNOSIS_COLUMNS).sort_values("gap").reset_index(drop=True)
+
+
+def diagnosis_history(players: pd.DataFrame, league: str, club: str) -> pd.DataFrame:
+    """Diagnóstico do clube em todas as temporadas da liga, uma linha por posição e temporada.
+
+    Temporadas em que o clube não estava na liga, ou não teve jogador com 720 minutos na
+    posição, ficam com valores vazios: o gráfico mostra a lacuna em vez de escondê-la.
+    """
+    grid = pd.MultiIndex.from_product([SEASONS, list(POSITION_LABELS)], names=["season", "position_group"])
+    frames = [diagnose_club(players, Scope(league, season), club).assign(season=season) for season in SEASONS]
+    history = pd.concat(frames, ignore_index=True).set_index(["season", "position_group"]).reindex(grid).reset_index()
+    return history.assign(label=history["position_group"].map(POSITION_LABELS))
 
 
 def season_history(players: pd.DataFrame, player_id: str, position: str) -> pd.DataFrame:
