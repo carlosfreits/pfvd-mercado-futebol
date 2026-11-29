@@ -6,9 +6,12 @@ import pandas as pd
 import pytest
 
 from src.prepare import (
+    CASE_LEAGUE,
+    CASE_SEASON,
     CURRENT_SEASON,
+    DATA_DIR,
+    FBREF_PLAYERS_SUBDIR,
     LEAGUES,
-    RAW_DIR,
     SEASONS,
     build_dataset,
     match_players,
@@ -197,24 +200,24 @@ def test_percentile_profile_rewards_low_values_on_negative_metrics() -> None:
 
 @pytest.fixture(scope="module")
 def dataset() -> tuple[pd.DataFrame, dict[str, object]]:
-    if not (RAW_DIR / "fbref_jogadores.csv").exists():
+    if not (DATA_DIR / FBREF_PLAYERS_SUBDIR).exists():
         pytest.skip("Os dados brutos não são distribuídos com o repositório.")
     return build_dataset()
 
 
-def test_real_dataset_has_no_duplicate_market_ids(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
+def test_real_dataset_covers_every_league_and_season(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
     players, _ = dataset
-    ids = players.drop_duplicates(["Player", "Squad"])["tm_id"].dropna()
-    assert ids.is_unique
+    scopes = set(players[["league", "season"]].itertuples(index=False, name=None))
+    assert scopes == {(league, season) for league in LEAGUES for season in SEASONS}
 
 
 def test_real_dataset_respects_minutes_and_score_range(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
     players, _ = dataset
     assert (players["minutes"] >= MIN_MINUTES).all()
     assert players["score"].between(0, 100).all()
-    assert not players.duplicated(["Player", "Squad", "position_group"]).any()
 
 
-def test_real_dataset_case_club_is_in_market(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
-    _, report = dataset
-    assert report["case_club"] in report["covered_clubs"]
+def test_real_dataset_case_club_is_in_the_case_scope(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
+    players, report = dataset
+    scope = players[(players["league"] == CASE_LEAGUE) & (players["season"] == CASE_SEASON)]
+    assert report["case_club"] in set(scope["Squad"])

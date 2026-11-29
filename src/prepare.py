@@ -9,26 +9,22 @@ import json
 import logging
 import math
 import re
-from dataclasses import asdict
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
 from rapidfuzz import fuzz
 from unidecode import unidecode
 
-from src.rating import (
-    POSITION_WEIGHTS,
-    add_expected_price,
-    add_scores,
-    equal_weight_rank_agreement,
-    fit_price_model,
-)
+from src.rating import POSITION_WEIGHTS, add_scores
 
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = ROOT / "data" / "raw"
-PROCESSED_DIR = ROOT / "data" / "processed"
+DATA_DIR = ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+PROCESSED_DIR = DATA_DIR / "processed"
+FBREF_PLAYERS_SUBDIR = Path("FbRef") / "player_data"
 
 # Pasta de cada liga nos dados brutos e o nome mostrado ao usuário. O Brasileirão
 # fica de fora: a temporada 2025 está pela metade e o calendário é outro.
@@ -49,6 +45,20 @@ CASE_SEASON = CURRENT_SEASON
 CASE_CLUB = "Brentford"
 LEAGUE_LABEL = "Premier League 2024-25"
 
+NAME_SCORE_CUTOFF = 85.0
+MIN_CLUB_COVERAGE = 0.6
+IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes"]
+SCOPE_COLUMNS = ["league", "season"]
+MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
+VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
+UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
+TM_TO_FBREF_CLUB = {
+    "Man Utd": "Manchester Utd",
+    "Man City": "Manchester City",
+    "Nott'm Forest": "Nott'ham Forest",
+    "Newcastle": "Newcastle Utd",
+}
+
 
 def season_label(season: str) -> str:
     """Encurta `2024-2025` para `2024-25`, como nas publicações esportivas."""
@@ -59,18 +69,6 @@ def season_label(season: str) -> str:
 def scope_label(league: str, season: str) -> str:
     """Nome da liga e da temporada para títulos e textos, como `Premier League 2024-25`."""
     return f"{LEAGUES[league]} {season_label(season)}"
-NAME_SCORE_CUTOFF = 85.0
-MIN_CLUB_COVERAGE = 0.6
-IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes"]
-MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
-VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
-UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
-TM_TO_FBREF_CLUB = {
-    "Man Utd": "Manchester Utd",
-    "Man City": "Manchester City",
-    "Nott'm Forest": "Nott'ham Forest",
-    "Newcastle": "Newcastle Utd",
-}
 
 
 def parse_value(raw: object) -> float:
@@ -94,13 +92,27 @@ def _to_number(column: pd.Series) -> pd.Series:
     return pd.to_numeric(column.astype(str).str.replace(",", "", regex=False), errors="coerce")
 
 
-def load_fbref(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """Une jogadores de linha e goleiros em uma linha por passagem em um clube."""
-    outfield = pd.read_csv(raw_dir / "fbref_jogadores.csv", low_memory=False)
-    keepers = pd.read_csv(raw_dir / "fbref_goleiros.csv", low_memory=False)
+def _read_fbref_season(data_dir: Path, league: str, season: str) -> pd.DataFrame:
+    """Une jogadores de linha e goleiros de uma liga-temporada, marcando a origem."""
+    folder = data_dir / FBREF_PLAYERS_SUBDIR / f"{league}_{season}"
+    outfield = pd.read_csv(folder / "jogadores.csv", low_memory=False)
+    keepers = pd.read_csv(folder / "goleiros.csv", low_memory=False)
     keepers = keepers.assign(minutes=keepers["gk_minutes"])
     metrics = sorted({metric for weights in POSITION_WEIGHTS.values() for metric in weights})
     combined = pd.concat([outfield, keepers], ignore_index=True, sort=False)[IDENTITY_COLUMNS + metrics]
+    return combined.assign(league=league, season=season)
+
+
+def load_fbref(
+    data_dir: Path = DATA_DIR,
+    leagues: Iterable[str] = LEAGUES,
+    seasons: Iterable[str] = SEASONS,
+) -> pd.DataFrame:
+    """Lê todas as ligas-temporadas em uma linha por passagem em um clube."""
+    combined = pd.concat(
+        [_read_fbref_season(data_dir, league, season) for league in leagues for season in seasons],
+        ignore_index=True,
+    )
     return combined.assign(
         minutes=_to_number(combined["minutes"]).fillna(0.0),
         Born=_to_number(combined["Born"]),
@@ -170,49 +182,28 @@ def club_coverage(players: pd.DataFrame) -> pd.Series:
     )
 
 
-def build_dataset(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, dict[str, object]]:
+def build_dataset(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, dict[str, object]]:
     """Executa o pipeline e devolve a base com o relatório de cobertura."""
-    fbref = load_fbref(raw_dir)
-    market = load_transfermarkt(raw_dir)
-    rated = add_scores(match_players(fbref, market))
-
-    coverage = club_coverage(rated)
-    covered_clubs = coverage[coverage >= MIN_CLUB_COVERAGE].index.tolist()
-    in_market = rated["Squad"].isin(covered_clubs) & rated["value_eur_m"].notna()
-    model = fit_price_model(rated[in_market])
-
-    priced = add_expected_price(rated[rated["value_eur_m"].notna()], model)
-    price_columns = ["expected_value_eur_m", "price_ratio", "undervalued"]
-    players = rated.join(priced[price_columns]).assign(in_market=in_market)
-
-    unique_players = players.drop_duplicates(["Player", "Squad"])
-    has_value = unique_players["value_eur_m"].notna()
+    players = add_scores(load_fbref(data_dir))
+    stints = players.drop_duplicates([*SCOPE_COLUMNS, "Player", "Squad"])
     report: dict[str, object] = {
-        "league": LEAGUE_LABEL,
+        "leagues": {league: LEAGUES[league] for league in LEAGUES},
+        "seasons": list(SEASONS),
         "case_club": CASE_CLUB,
-        "players_rated": int(len(unique_players)),
+        "players_rated": int(len(stints)),
         "player_position_rows": int(len(players)),
-        "players_with_value": int(has_value.sum()),
-        "market_players": int(unique_players["in_market"].sum()),
-        "clubs_total": int(unique_players["Squad"].nunique()),
-        "covered_clubs": covered_clubs,
-        "coverage_by_club": {club: round(float(share), 3) for club, share in coverage.items()},
-        "price_model": asdict(model),
-        "rank_agreement_without_weights": equal_weight_rank_agreement(players),
-        "club_mismatches": int((has_value & (unique_players["tm_club"] != unique_players["Squad"])).sum()),
-        "fuzzy_matches": int((unique_players["match_score"] < 100).sum()),
+        "rated_by_scope": {
+            f"{league}/{season}": int(count) for (league, season), count in stints.groupby(SCOPE_COLUMNS).size().items()
+        },
     }
     return players, report
 
 
 def load_processed(processed_dir: Path = PROCESSED_DIR) -> tuple[pd.DataFrame, dict[str, object]]:
-    """Lê a base gerada por `main`, com as colunas lógicas já normalizadas."""
+    """Lê a base gerada por `main`."""
     players = pd.read_csv(processed_dir / "players.csv", low_memory=False)
     report = json.loads((processed_dir / "coverage.json").read_text(encoding="utf-8"))
-    return players.assign(
-        undervalued=players["undervalued"].astype("boolean").fillna(False).astype(bool),
-        in_market=players["in_market"].astype(bool),
-    ), report
+    return players, report
 
 
 def main() -> None:
@@ -223,7 +214,7 @@ def main() -> None:
     (PROCESSED_DIR / "coverage.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    logger.info("%s jogadores avaliados, %s no mercado.", report["players_rated"], report["market_players"])
+    logger.info("%s passagens avaliadas em %s linhas por posição.", report["players_rated"], report["player_position_rows"])
 
 
 if __name__ == "__main__":
