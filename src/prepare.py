@@ -11,6 +11,7 @@ import math
 import re
 from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 import pandas as pd
 from rapidfuzz import fuzz
@@ -25,6 +26,7 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 FBREF_PLAYERS_SUBDIR = Path("FbRef") / "player_data"
+FBREF_SQUADS_SUBDIR = Path("FbRef_squads")
 
 # Pasta de cada liga nos dados brutos e o nome mostrado ao usuário. O Brasileirão
 # fica de fora: a temporada 2025 está pela metade e o calendário é outro.
@@ -52,6 +54,21 @@ PLAYER_ID_PATTERN = r"/players/([0-9a-f]{8})/"
 # Salário semanal estimado, do perfil atual do jogador. Só é mostrado em 2024-25.
 EXTRA_COLUMNS = ["wages_euros_weekly"]
 METRIC_COLUMNS = sorted({metric for weights in POSITION_WEIGHTS.values() for metric in weights})
+# Colunas da classificação de cada time, renomeadas sem o sufixo da tabela de origem.
+TEAM_COLUMNS = {
+    "squad": "Squad",
+    "rank_res": "rank",
+    "points_res": "points",
+    "games_res": "games",
+    "wins_res": "wins",
+    "ties_res": "ties",
+    "losses_res": "losses",
+    "goals_for_res": "goals_for",
+    "goals_against_res": "goals_against",
+    "xg_for_res": "xg_for",
+    "xg_against_res": "xg_against",
+    "possession_std": "possession",
+}
 SCOPE_COLUMNS = ["league", "season"]
 MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
 VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
@@ -134,6 +151,26 @@ def load_fbref(
     )
 
 
+def load_teams(
+    data_dir: Path = DATA_DIR,
+    leagues: Iterable[str] = LEAGUES,
+    seasons: Iterable[str] = SEASONS,
+) -> pd.DataFrame:
+    """Lê a classificação de cada time por liga-temporada.
+
+    Os arquivos de 2019-20 existem, mas ficam de fora: não há dados de jogadores dessa temporada.
+    """
+    frames = [
+        pd.read_csv(data_dir / FBREF_SQUADS_SUBDIR / league / f"{season}_teams.csv")[list(TEAM_COLUMNS)]
+        .rename(columns=TEAM_COLUMNS)
+        .assign(league=league, season=season)
+        for league in leagues
+        for season in seasons
+    ]
+    teams = pd.concat(frames, ignore_index=True)
+    return teams[[*SCOPE_COLUMNS, *TEAM_COLUMNS.values()]].sort_values([*SCOPE_COLUMNS, "rank"], ignore_index=True)
+
+
 def load_transfermarkt(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     """Lê o Transfermarkt, retirando repetições e convertendo valor e clube."""
     market = pd.read_csv(raw_dir / "transfermarkt_jogadores.csv").drop_duplicates("ID")
@@ -196,9 +233,18 @@ def club_coverage(players: pd.DataFrame) -> pd.Series:
     )
 
 
-def build_dataset(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, dict[str, object]]:
-    """Executa o pipeline e devolve a base com o relatório de cobertura."""
+class Dataset(NamedTuple):
+    """Tudo o que o pipeline gera: passagens com nota, classificação dos times e relatório."""
+
+    players: pd.DataFrame
+    teams: pd.DataFrame
+    report: dict[str, object]
+
+
+def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
+    """Executa o pipeline e devolve jogadores, times e o relatório de cobertura."""
     players = add_scores(load_fbref(data_dir))
+    teams = load_teams(data_dir)
     stints = players.drop_duplicates([*SCOPE_COLUMNS, "Player", "Squad"])
     report: dict[str, object] = {
         "leagues": {league: LEAGUES[league] for league in LEAGUES},
@@ -210,21 +256,24 @@ def build_dataset(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, dict[str, ob
             f"{league}/{season}": int(count) for (league, season), count in stints.groupby(SCOPE_COLUMNS).size().items()
         },
     }
-    return players, report
+    return Dataset(players, teams, report)
 
 
-def load_processed(processed_dir: Path = PROCESSED_DIR) -> tuple[pd.DataFrame, dict[str, object]]:
+def load_processed(processed_dir: Path = PROCESSED_DIR) -> Dataset:
     """Lê a base gerada por `main`."""
-    players = pd.read_csv(processed_dir / "players.csv", low_memory=False)
-    report = json.loads((processed_dir / "coverage.json").read_text(encoding="utf-8"))
-    return players, report
+    return Dataset(
+        players=pd.read_csv(processed_dir / "players.csv", low_memory=False),
+        teams=pd.read_csv(processed_dir / "teams.csv"),
+        report=json.loads((processed_dir / "coverage.json").read_text(encoding="utf-8")),
+    )
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    players, report = build_dataset()
+    players, teams, report = build_dataset()
     players.to_csv(PROCESSED_DIR / "players.csv", index=False)
+    teams.to_csv(PROCESSED_DIR / "teams.csv", index=False)
     (PROCESSED_DIR / "coverage.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )

@@ -15,6 +15,7 @@ from src.prepare import (
     LEAGUES,
     METRIC_COLUMNS,
     SEASONS,
+    Dataset,
     build_dataset,
     load_fbref,
     match_players,
@@ -244,31 +245,38 @@ def test_percentile_profile_rewards_low_values_on_negative_metrics() -> None:
 
 
 @pytest.fixture(scope="module")
-def dataset() -> tuple[pd.DataFrame, dict[str, object]]:
+def dataset() -> Dataset:
     if not (DATA_DIR / FBREF_PLAYERS_SUBDIR).exists():
         pytest.skip("Os dados brutos não são distribuídos com o repositório.")
     return build_dataset()
 
 
-def test_real_dataset_covers_every_league_and_season(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
-    players, _ = dataset
+def test_real_dataset_covers_every_league_and_season(dataset: Dataset) -> None:
+    players = dataset.players
     scopes = set(players[["league", "season"]].itertuples(index=False, name=None))
     assert scopes == {(league, season) for league in LEAGUES for season in SEASONS}
 
 
-def test_real_dataset_respects_minutes_and_score_range(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
-    players, _ = dataset
+def test_real_dataset_respects_minutes_and_score_range(dataset: Dataset) -> None:
+    players = dataset.players
     assert (players["minutes"] >= MIN_MINUTES).all()
     assert players["score"].between(0, 100).all()
 
 
-def test_real_dataset_identifies_every_player(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
-    players, _ = dataset
+def test_real_dataset_identifies_every_player(dataset: Dataset) -> None:
+    players = dataset.players
     assert players["player_id"].notna().all()
     assert (players.groupby("player_id")["Born"].nunique() <= 1).all()
 
 
-def test_real_dataset_case_club_is_in_the_case_scope(dataset: tuple[pd.DataFrame, dict[str, object]]) -> None:
-    players, report = dataset
+def test_real_dataset_case_club_is_in_the_case_scope(dataset: Dataset) -> None:
+    players, report = dataset.players, dataset.report
     scope = players[(players["league"] == CASE_LEAGUE) & (players["season"] == CASE_SEASON)]
     assert report["case_club"] in set(scope["Squad"])
+
+
+def test_real_dataset_teams_match_the_player_clubs(dataset: Dataset) -> None:
+    clubs = dataset.players.groupby(["league", "season"])["Squad"].apply(set)
+    teams = dataset.teams.groupby(["league", "season"])["Squad"].apply(set)
+    for scope, squads in clubs.items():
+        assert squads <= teams[scope], scope

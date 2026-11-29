@@ -37,7 +37,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] Criar `player_id` a partir de `player_link` (o código de 8 caracteres em `/players/<id>/`) 🧪
 - [x] Converter os números com vírgula de milhar (ex.: `"2,508"`) e unir jogadores de linha e goleiros 🧪
 - [ ] Guardar os minutos possíveis de cada liga-temporada (3.420 ou 3.060)
-- [ ] Ler `data/FbRef_squads/<Liga>/<Temporada>_teams.csv`, ignorar 2019-20 e gerar `teams.csv` com posição na tabela, pontos, posse, xG e xGA
+- [x] Ler `data/FbRef_squads/<Liga>/<Temporada>_teams.csv`, ignorar 2019-20 e gerar `teams.csv` com posição na tabela, pontos, posse, xG e xGA
 - [ ] Checar que os clubes dos arquivos de jogadores e de times coincidem em cada liga-temporada 🧪
 - [ ] Gerar `data/processed/players.csv` com uma linha por jogador, liga, temporada, clube e posição
 
