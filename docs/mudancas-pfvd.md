@@ -51,6 +51,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | D9 | A sustentação na temporada anterior é opcional e fica desligada por padrão | É útil para descartar temporadas atípicas, mas exclui recém-chegados às 5 ligas, então a escolha fica com o usuário |
 | D10 | O mínimo continua em 720 minutos em todas as ligas | Mantém a regra da ECVD. Nas ligas de 34 rodadas, isso equivale a 24% dos minutos possíveis, contra 21% nas de 38. |
 | D11 | O orçamento volta como filtro opcional, só em 2024-25 | Os valores foram atualizados entre maio e outubro de 2025, logo depois da temporada 2024-25 e na janela de transferências do caso de estudo. Nessa temporada, com a junção final, o valor é conhecido para 73% (Bundesliga) a 87% (Premier League) das passagens com 720 minutos ou mais. Nas temporadas anteriores, o filtro compararia desempenho antigo com preço de 2025, por isso fica desativado. Quem não tem valor aparece marcado, e não é excluído em silêncio. |
+| D13 | Em outras ligas, o destaque é nota 70 ou mais na própria liga, e não "acima do elenco" | A nota é relativa a cada liga, então comparar com o elenco de outra liga não tem sentido. Um desvio-padrão acima da média da posição é um corte que significa o mesmo em todas. |
 | D12 | O salário estimado do FBref aparece no cartão, só em 2024-25 | Para um clube com pouco dinheiro, o custo real é a transferência mais o salário. O salário também vem do perfil atual e cobre de 62% a 79% dos jogadores por liga em 2024-25, então fica só como informação. |
 
 ---
@@ -92,7 +93,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | ✅ | Diagnóstico | Pontos por posição com a mediana; subtítulo fixo na Premier League 2024-25 | Mesmo gráfico, com liga e temporada escolhidas | Posição numa escala comum é o canal mais preciso (Cleveland e McGill) |
 | ✅ | Diagnóstico no tempo | Não existe | Mapa de calor posição × temporada, escala divergente centrada em zero e valor escrito na célula | Mostra se a fraqueza é crônica ou pontual. A cor é menos precisa, e o número compensa. |
 | ✅ | Mercado | Nota × valor (log), com orçamento e traço até o preço esperado | Nota × idade, com média do elenco, faixa de idade e indicados destacados. O valor aparece no hover. Com o orçamento ligado, o marcador indica a situação: dentro (normal), acima (esmaecido) ou sem valor (vazado). | São duas variáveis numéricas, e a idade existe para todos e pesa no custo e na revenda. A forma repete a cor, para que quem não tem valor fique visível sem depender só da cor. |
-| 📋 | Mercado em outras ligas | Não existe | Um painel por liga, com o eixo da nota igual em todos | A nota é relativa à liga, e painéis separados evitam sugerir uma comparação direta |
+| ✅ | Mercado em outras ligas | Não existe | Um painel por liga, com o eixo da nota igual em todos; destaques com nota 70 ou mais na própria liga | A nota é relativa à liga, e painéis separados evitam sugerir uma comparação direta |
 | 📋 | Evolução do jogador | Não existe | Linha da nota por temporada, interrompida quando o jogador muda de liga | Série temporal pede linha. A interrupção mostra a troca de referência. |
 | 📋 | Decisão (*dumbbell*) e radar | Por nome | Por `player_id`, com a mesma forma | Já estavam justificados na ECVD |
 

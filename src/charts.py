@@ -19,8 +19,10 @@ from enum import Enum
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 from src.rating import (
+    HIGHLIGHT_SCORE,
     MIN_MINUTES,
     POSITION_LABELS,
     POSITION_WEIGHTS,
@@ -107,6 +109,9 @@ MARKET_HEIGHT = 640
 FADED_OPACITY = 0.4
 OPEN_PICK_SIZE = 12
 OPEN_CONTEXT_SIZE = 8
+PANEL_SPACING = 0.03
+PANEL_AGE_TICK = 5
+PANEL_HEIGHT = 560
 FIGURE_WIDTH = 960
 MARGIN_TOP = 120
 MARGIN_BOTTOM = 130
@@ -512,6 +517,86 @@ def _market_headline(count: int, position: str, rules: list[str]) -> str:
         return f"Nenhuma opção para {label} atende às regras"
     joined = rules[0] if len(rules) == 1 else f"{', '.join(rules[:-1])} e {rules[-1]}"
     return f"{count} {'opção' if count == 1 else 'opções'} para {label}: {joined}"
+
+
+def other_leagues_chart(
+    players: pd.DataFrame,
+    season: str,
+    position: str,
+    leagues: list[str],
+    highlights: pd.DataFrame,
+    age_range: tuple[float, float] | None = None,
+    theme: ChartTheme = ARTICLE_THEME,
+    budget_eur_m: float | None = None,
+) -> go.Figure:
+    """Um painel por liga com nota × idade da posição, destacando quem tem nota 70 ou mais.
+
+    Sem nomes nos pontos: os painéis são estreitos e os nomes se sobreporiam; eles
+    aparecem no hover e na tabela de destaques. Painéis separados (pequenos múltiplos) porque a nota é relativa a cada liga: colocar
+    todas no mesmo eixo sugeriria uma comparação direta que os dados não permitem. O eixo
+    da nota é o mesmo em todos os painéis, e a linha tracejada marca o corte de 70.
+    """
+    figure = make_subplots(
+        rows=1,
+        cols=len(leagues),
+        shared_yaxes=True,
+        horizontal_spacing=PANEL_SPACING,
+        subplot_titles=[LEAGUES[league] for league in leagues],
+    )
+    for column, league in enumerate(leagues, start=1):
+        group = players[
+            (players["season"] == season) & (players["league"] == league) & (players["position_group"] == position)
+        ]
+        stars = highlights[highlights["league"] == league]
+        context = group[~group["stint"].isin(stars["stint"])]
+        layers = [(context, "Outros jogadores da posição", {"color": theme.context, "size": 7, "opacity": 0.7})]
+        if budget_eur_m is None:
+            layers.append((stars, "Destaques (nota 70 ou mais)", {"color": theme.pick, "size": 11}))
+        else:
+            priced = stars["value_eur_m"].notna()
+            layers.append((stars[priced], "Destaques dentro do orçamento", {"color": theme.pick, "size": 11}))
+            layers.append((stars[~priced], "Destaques sem valor conhecido", _open_marker(theme.pick, OPEN_PICK_SIZE)))
+        for frame, name, marker in layers:
+            if frame.empty:
+                continue
+            data, template = _market_hover(frame)
+            figure.add_scatter(
+                x=_jittered_age(frame),
+                y=frame["score"],
+                mode="markers",
+                name=name,
+                legendgroup=name,
+                showlegend=name not in {trace.name for trace in figure.data},
+                marker={"line": {"width": 1, "color": theme.surface}, **marker},
+                customdata=data,
+                hovertemplate=template,
+                row=1,
+                col=column,
+            )
+        if age_range is not None:
+            figure.add_vrect(
+                x0=age_range[0] - 0.5, x1=age_range[1] + 0.5, fillcolor=theme.grid, opacity=0.5, line_width=0,
+                layer="below", row=1, col=column,
+            )
+        figure.add_hline(y=HIGHLIGHT_SCORE, line={"color": theme.median, "width": 1, "dash": "dash"}, row=1, col=column)
+    figure.update_xaxes(title="Idade", dtick=PANEL_AGE_TICK)
+    figure.update_yaxes(range=[0, 105])
+    figure.update_yaxes(title="Nota na própria liga", row=1, col=1)
+    figure.update_annotations(font={"size": BASE_FONT_SIZE, "color": theme.ink})
+
+    label = POSITION_LABELS[position].lower()
+    count = len(highlights)
+    headline = (
+        f"{count} {'destaque' if count == 1 else 'destaques'} para {label} em outras ligas"
+        if count
+        else f"Nenhum destaque para {label} em outras ligas com estes filtros"
+    )
+    budget = "" if budget_eur_m is None else f" Sem quem vale mais de €{_decimal(budget_eur_m, '.0f')} mi."
+    subtitle = (
+        f"{season_label(season)}. Tracejado: nota 70, um desvio-padrão acima da média da posição na própria liga.{budget}"
+        "<br>A nota é relativa a cada liga, então compare a posição dentro do painel, e não entre painéis."
+    )
+    return _apply_layout(figure, headline, subtitle, height=PANEL_HEIGHT, theme=theme)
 
 
 def _role_style(role: RadarRole, theme: ChartTheme) -> tuple[str, str]:

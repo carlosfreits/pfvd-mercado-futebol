@@ -26,6 +26,8 @@ from src.scope import CURRENT_SEASON, SCOPE_COLUMNS, SEASONS, Scope, in_scope, p
 MIN_MINUTES = 720
 BASE_SCORE = 50.0
 POINTS_PER_STD = 20.0
+# Um desvio-padrão acima da média da posição: o corte dos destaques em outras ligas.
+HIGHLIGHT_SCORE = BASE_SCORE + POINTS_PER_STD
 
 POSITION_WEIGHTS: dict[str, dict[str, float]] = {
     "GK": {
@@ -429,3 +431,33 @@ def season_history(players: pd.DataFrame, player_id: str, position: str) -> pd.D
     )
     history = history.assign(score=(history["points"] / history["minutes"]).round(1))
     return history[columns].sort_values(["season", "league"], ignore_index=True)
+
+
+def league_highlights(
+    players: pd.DataFrame,
+    season: str,
+    position: str,
+    leagues: list[str],
+    age_range: tuple[float, float] | None = None,
+    budget_eur_m: float | None = None,
+) -> pd.DataFrame:
+    """Destaques da posição em outras ligas: nota de pelo menos `HIGHLIGHT_SCORE` na própria liga.
+
+    A regra "acima do elenco" não vale entre ligas, porque a nota é relativa a cada uma.
+    Um desvio-padrão acima da média da posição (70) é um corte que significa o mesmo em
+    todas. Com orçamento (só em `CURRENT_SEASON`), sai quem tem valor acima dele; quem não
+    tem valor fica, com `value_eur_m` vazio, para a interface marcar.
+    """
+    if budget_eur_m is not None and season != CURRENT_SEASON:
+        raise ValueError(f"O orçamento só pode ser usado em {CURRENT_SEASON}: o valor de mercado é de 2025.")
+    rows = players[
+        (players["season"] == season)
+        & players["league"].isin(leagues)
+        & (players["position_group"] == position)
+        & (players["score"] >= HIGHLIGHT_SCORE)
+    ]
+    if age_range is not None:
+        rows = rows[rows["Age"].between(*age_range)]
+    if budget_eur_m is not None:
+        rows = rows[~(rows["value_eur_m"] > budget_eur_m)]
+    return rows.sort_values(["league", "score"], ascending=[True, False]).reset_index(drop=True)

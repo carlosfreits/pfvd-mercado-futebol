@@ -21,6 +21,7 @@ from src.prepare import (
     possible_minutes,
 )
 from src.rating import (
+    HIGHLIGHT_SCORE,
     MIN_MINUTES,
     POSITION_WEIGHTS,
     add_scores,
@@ -28,6 +29,7 @@ from src.rating import (
     diagnose_club,
     diagnosis_history,
     equal_weight_rank_agreement,
+    league_highlights,
     listed_positions,
     percentile_profile,
     previous_season_scores,
@@ -458,3 +460,25 @@ def test_diagnosis_history_keeps_seasons_without_the_club_as_gaps() -> None:
     assert history.loc[("2024-2025", "FB"), "gap"] == -10.0
     assert pd.isna(history.loc[("2023-2024", "FB"), "gap"])
     assert history.loc[("2023-2024", "FB"), "label"] == "Lateral"
+
+
+def test_league_highlights_use_a_cut_relative_to_each_league() -> None:
+    base = {"position_group": "FB", "minutes": 1000.0, "Age": 25.0, "value_eur_m": 10.0}
+    players = pd.concat(
+        [
+            _scoped([{**base, "stint": "Forte", "score": 75.0}, {**base, "stint": "Médio", "score": 65.0}], OTHER_SCOPE),
+            _scoped(
+                [
+                    {**base, "stint": "Caro", "score": 80.0, "value_eur_m": 90.0},
+                    {**base, "stint": "SemValor", "score": 72.0, "value_eur_m": math.nan},
+                    {**base, "stint": "Velho", "score": 85.0, "Age": 34.0},
+                ],
+                Scope("Bundesliga", "2024-2025"),
+            ),
+            _scoped([{**base, "stint": "MesmaLiga", "score": 90.0}]),
+        ],
+        ignore_index=True,
+    )
+    highlights = league_highlights(players, "2024-2025", "FB", ["La_Liga", "Bundesliga"], (18.0, 30.0), 20.0)
+    assert sorted(highlights["stint"]) == ["Forte", "SemValor"]
+    assert HIGHLIGHT_SCORE == 70.0

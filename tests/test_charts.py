@@ -18,13 +18,16 @@ from src.charts import (
     diagnosis_chart,
     diagnosis_history_chart,
     market_chart,
+    other_leagues_chart,
 )
 from src.rating import (
+    HIGHLIGHT_SCORE,
     MIN_MINUTES,
     POSITION_WEIGHTS,
     add_scores,
     diagnose_club,
     diagnosis_history,
+    league_highlights,
     shortlist,
     squad_floor,
 )
@@ -126,3 +129,16 @@ def test_market_headline_lists_every_rule() -> None:
         "2 opções para lateral: nota acima do elenco, 18 a 30 anos e até €25 mi"
     )
     assert _market_headline(1, "CB", ["nota acima do elenco"]) == "1 opção para zagueiro: nota acima do elenco"
+
+
+def test_other_leagues_chart_draws_one_panel_per_league_with_the_same_score_axis() -> None:
+    leagues = ["La_Liga", "Bundesliga"]
+    players = _synthetic(seasons=("2024-2025",), leagues=tuple(leagues))
+    highlights = league_highlights(players, "2024-2025", "FB", leagues)
+    figure = other_leagues_chart(players, "2024-2025", "FB", leagues, highlights, theme=NIGHT_THEME)
+    titles = [annotation.text for annotation in figure.layout.annotations]
+    assert titles[:2] == ["La Liga", "Bundesliga"]
+    assert figure.layout.yaxis.range == figure.layout.yaxis2.range == (0, 105)
+    assert all(shape.y0 == HIGHLIGHT_SCORE for shape in figure.layout.shapes if shape.type == "line")
+    legend_names = [trace.name for trace in figure.data if trace.showlegend]
+    assert len(legend_names) == len(set(legend_names))
