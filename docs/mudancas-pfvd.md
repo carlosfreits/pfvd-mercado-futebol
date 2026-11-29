@@ -50,7 +50,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | D8 | O título muda para "Onde reforçar: scouting por desempenho nas cinco grandes ligas" | O desempenho é a base do produto, e o orçamento vira uma restrição opcional (D11). "Mercado com orçamento limitado" daria ao orçamento um peso que ele não tem mais. |
 | D9 | A sustentação na temporada anterior é opcional e fica desligada por padrão | É útil para descartar temporadas atípicas, mas exclui recém-chegados às 5 ligas, então a escolha fica com o usuário |
 | D10 | O mínimo continua em 720 minutos em todas as ligas | Mantém a regra da ECVD. Nas ligas de 34 rodadas, isso equivale a 24% dos minutos possíveis, contra 21% nas de 38. |
-| D11 | O orçamento volta como filtro opcional, só em 2024-25 | Os valores foram atualizados entre maio e outubro de 2025, logo depois da temporada 2024-25 e na janela de transferências do caso de estudo. Nessa temporada a cobertura dos jogadores com 720 minutos ou mais vai de 74% a 90% por liga. Nas temporadas anteriores, o filtro compararia desempenho antigo com preço de 2025, por isso fica desativado. Quem não tem valor aparece marcado, e não é excluído em silêncio. |
+| D11 | O orçamento volta como filtro opcional, só em 2024-25 | Os valores foram atualizados entre maio e outubro de 2025, logo depois da temporada 2024-25 e na janela de transferências do caso de estudo. Nessa temporada, com a junção final, o valor é conhecido para 73% (Bundesliga) a 87% (Premier League) das passagens com 720 minutos ou mais. Nas temporadas anteriores, o filtro compararia desempenho antigo com preço de 2025, por isso fica desativado. Quem não tem valor aparece marcado, e não é excluído em silêncio. |
 | D12 | O salário estimado do FBref aparece no cartão, só em 2024-25 | Para um clube com pouco dinheiro, o custo real é a transferência mais o salário. O salário também vem do perfil atual e cobre de 62% a 79% dos jogadores por liga em 2024-25, então fica só como informação. |
 
 ---
@@ -71,7 +71,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | ✅ | `parse_value` só aceita `€…m` / `€…k` | Lê os dois formatos do Transfermarkt |
 | ✅ | Junção por `token_set_ratio ≥ 85` e mesmo ano de nascimento | `token_sort_ratio ≥ 90`; liga em comum (com todas as passagens do FBref); ano exato no formato inglês ou ±1 no português; nomes de uma palavra só exigem nome idêntico e ano exato; nome de duas ou mais palavras contido no outro só com ano exato (confiança média); empate no melhor candidato deixa o jogador sem ligação |
 | ✅ | O valor fica na mesma tabela dos jogadores | Tabelas separadas: `tm_players.csv` e `tm_links.csv` |
-| 📋 | Cobertura medida por clube; "mercado" só com clubes de 60% ou mais | Cobertura do Transfermarkt só informativa. O mercado inclui todos os clubes. |
+| ✅ | Cobertura medida por clube; "mercado" só com clubes de 60% ou mais | Cobertura do Transfermarkt só informativa. O mercado inclui todos os clubes. |
 
 ### Nota e regras (`src/rating.py`)
 
@@ -122,7 +122,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 
 A preencher durante a implementação, com os valores gerados pelo código e não estimados:
 
-- Taxa de junção FBref ↔ Transfermarkt, total e por liga-temporada
+- Taxa de junção FBref ↔ Transfermarkt: 4.095 ligações (3.167 de confiança alta e 928 de média) entre 4.976 jogadores do Transfermarkt. Entre as passagens com 720 minutos ou mais, 79% têm ligação e 76% têm valor; por liga-temporada, a ligação vai de 67% a 90%. Em 2024-25, o valor é conhecido em 73% (Bundesliga), 75% (La Liga e Ligue 1), 82% (Serie A) e 87% (Premier League) das passagens. Detalhe em `coverage.json` → `transfermarkt`.
 - Precisão da junção na amostra conferida à mão: **100 de 100 ligações corretas** (60 de confiança alta e 40 de média). A taxa de erro provavelmente fica abaixo de 3%. Método e amostra completa em [validacao-juncao.md](validacao-juncao.md).
 - Concordância (correlação de postos) entre a nota com pesos e sem pesos, nas 25 ligas-temporadas: mediana de 0,93 a 0,99 conforme a posição; o menor valor é 0,86, em volantes. O ordenamento quase não depende dos pesos escolhidos.
 - Indicações do caso Brentford na nova versão, comparadas com as da ECVD

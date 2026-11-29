@@ -13,6 +13,7 @@ from src.transfermarkt import (
     FORMAT_PT,
     TRANSFERMARKT_SUBDIR,
     link_players,
+    market_coverage,
     normalize_name,
     parse_value,
     player_table,
@@ -176,3 +177,14 @@ def test_with_market_values_adds_value_only_to_linked_players() -> None:
     assert joined["value_eur_m"].tolist()[:2] == [12.0, 12.0]
     assert pd.isna(joined["value_eur_m"].iloc[2])
     assert len(joined) == len(players)
+
+
+def test_market_coverage_counts_linked_and_valued_stints() -> None:
+    players = pd.DataFrame(
+        {"league": ["La_Liga"] * 3, "season": ["2024-2025"] * 3, "player_id": ["a", "b", "c"], "Squad": ["X"] * 3}
+    )
+    market = pd.DataFrame({"tm_id": [1, 2], "value_eur_m": [5.0, math.nan]})
+    links = pd.DataFrame({"player_id": ["a", "b"], "tm_id": [1, 2], "confidence": [CONFIDENCE_HIGH, CONFIDENCE_MEDIUM]})
+    coverage = market_coverage(players, market, links)
+    assert coverage["by_scope"]["La_Liga/2024-2025"] == {"linked": 0.667, "valued": 0.333}
+    assert coverage["links_by_confidence"] == {CONFIDENCE_HIGH: 1, CONFIDENCE_MEDIUM: 1}

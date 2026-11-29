@@ -15,7 +15,7 @@ import pandas as pd
 
 from src.rating import POSITION_WEIGHTS, add_scores, agreement_summary, equal_weight_rank_agreement
 from src.scope import CURRENT_SEASON, LEAGUES, SCOPE_COLUMNS, SEASONS
-from src.transfermarkt import link_players, read_transfermarkt, tm_players
+from src.transfermarkt import link_players, market_coverage, read_transfermarkt, tm_players
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +200,7 @@ def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
         "possible_minutes": possible_minutes(teams),
         "rank_agreement_without_weights": agreement,
         "rank_agreement_summary": agreement_summary(agreement),
+        "transfermarkt": market_coverage(players, market, links),
         "rated_by_scope": {
             f"{league}/{season}": int(count) for (league, season), count in stints.groupby(SCOPE_COLUMNS).size().items()
         },

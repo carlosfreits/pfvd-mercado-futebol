@@ -222,3 +222,23 @@ def with_market_values(players: pd.DataFrame, market: pd.DataFrame, links: pd.Da
     linked = links[["player_id", "tm_id", "confidence"]].merge(market[MARKET_COLUMNS], on="tm_id", how="left")
     linked = linked.rename(columns={"confidence": "tm_confidence"})
     return players.merge(linked, on="player_id", how="left", validate="many_to_one")
+
+
+def market_coverage(players: pd.DataFrame, market: pd.DataFrame, links: pd.DataFrame) -> dict[str, object]:
+    """Quanto do FBref avaliado (720 minutos ou mais) tem ligação e valor conhecido no Transfermarkt.
+
+    A cobertura é por passagem, em cada liga-temporada. Em temporadas antigas o valor
+    é o de 2025, então a cobertura ali mostra só se o jogador foi encontrado.
+    """
+    stints = players.drop_duplicates(["league", "season", "player_id", "Squad"])
+    valued = links.merge(market[["tm_id", "value_eur_m"]], on="tm_id").dropna(subset=["value_eur_m"])["player_id"]
+    stints = stints.assign(linked=stints["player_id"].isin(links["player_id"]), valued=stints["player_id"].isin(valued))
+    by_scope = stints.groupby(["league", "season"])[["linked", "valued"]].mean().round(3)
+    return {
+        "tm_players": int(len(market)),
+        "links": int(len(links)),
+        "links_by_confidence": {str(level): int(count) for level, count in links["confidence"].value_counts().items()},
+        "rated_stints_linked": round(float(stints["linked"].mean()), 3),
+        "rated_stints_with_value": round(float(stints["valued"].mean()), 3),
+        "by_scope": {f"{league}/{season}": row._asdict() for (league, season), row in zip(by_scope.index, by_scope.itertuples(index=False))},
+    }
