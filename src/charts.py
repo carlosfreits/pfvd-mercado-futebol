@@ -22,6 +22,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from src.rating import (
+    BASE_SCORE,
     HIGHLIGHT_SCORE,
     MIN_MINUTES,
     POSITION_LABELS,
@@ -30,7 +31,7 @@ from src.rating import (
     rank_player_metrics,
     squad_floor,
 )
-from src.scope import LEAGUES, Scope, in_scope, scope_label, season_label
+from src.scope import LEAGUES, SEASONS, Scope, in_scope, scope_label, season_label
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,9 @@ OPEN_CONTEXT_SIZE = 8
 PANEL_SPACING = 0.03
 PANEL_AGE_TICK = 5
 PANEL_HEIGHT = 560
+EVOLUTION_HEIGHT = 480
+EVOLUTION_MARGIN_BOTTOM = 56
+EVOLUTION_LABEL_SHIFT = 18
 FIGURE_WIDTH = 960
 MARGIN_TOP = 120
 MARGIN_BOTTOM = 130
@@ -597,6 +601,73 @@ def other_leagues_chart(
         "<br>A nota é relativa a cada liga, então compare a posição dentro do painel, e não entre painéis."
     )
     return _apply_layout(figure, headline, subtitle, height=PANEL_HEIGHT, theme=theme)
+
+
+def _league_segments(history: pd.DataFrame) -> list[pd.DataFrame]:
+    """Separa a série em trechos contínuos: troca de liga ou temporada sem nota abre um trecho novo."""
+    ordered = history.sort_values(["season", "league"]).reset_index(drop=True)
+    position = ordered["season"].map(SEASONS.index)
+    breaks = ordered["league"].ne(ordered["league"].shift()) | position.diff().ne(1)
+    return [segment for _, segment in ordered.groupby(breaks.cumsum())]
+
+
+def evolution_chart(
+    history: pd.DataFrame, name: str, position: str, role: RadarRole, theme: ChartTheme = ARTICLE_THEME
+) -> go.Figure:
+    """Nota do jogador na posição em cada temporada, com a média da posição como referência.
+
+    Série temporal, por isso linha. A nota é relativa à liga de cada temporada: quando o
+    jogador muda de liga, a linha se interrompe e o novo trecho recebe o nome da liga,
+    para não sugerir que os valores estão na mesma escala. A cor e a forma do marcador
+    seguem o papel do jogador, como nos demais gráficos.
+    """
+    color, symbol = _role_style(role, theme)
+    labels = [season_label(season) for season in SEASONS]
+    figure = go.Figure()
+    for index, segment in enumerate(_league_segments(history)):
+        x = [season_label(season) for season in segment["season"]]
+        figure.add_scatter(
+            x=x,
+            y=segment["score"],
+            mode="lines+markers",
+            name=name,
+            showlegend=index == 0,
+            line={"color": color, "width": 2},
+            marker={"color": color, "symbol": symbol, "size": 11, "line": {"width": 2, "color": theme.surface}},
+            customdata=segment[["clubs", "minutes"]].assign(league=segment["league"].map(LEAGUES)),
+            hovertemplate=(
+                "%{x}: nota %{y:.1f}<br>%{customdata[2]}, %{customdata[0]}<br>%{customdata[1]:.0f} min<extra></extra>"
+            ),
+        )
+        figure.add_annotation(
+            x=x[0],
+            y=segment["score"].iloc[0],
+            text=LEAGUES[segment["league"].iloc[0]],
+            yshift=EVOLUTION_LABEL_SHIFT,
+            showarrow=False,
+            font={"size": SMALL_FONT_SIZE, "color": theme.secondary_ink},
+        )
+    figure.add_hline(y=BASE_SCORE, line={"color": theme.median, "width": 1, "dash": "dash"})
+    figure.update_xaxes(type="category", categoryorder="array", categoryarray=labels, range=[-0.5, len(labels) - 0.5])
+    figure.update_yaxes(title="Nota (50 = média)", range=[0, 110])
+
+    label = POSITION_LABELS[position].lower()
+    above = int((history["score"] > BASE_SCORE).sum())
+    seasons = history["season"].nunique()
+    headline = (
+        f"{name}: acima da média como {label} em {above} de {len(history)} temporadas avaliadas"
+        if len(history)
+        else f"{name}: sem temporada com {MIN_MINUTES} minutos como {label}"
+    )
+    subtitle = (
+        f"Temporadas com {MIN_MINUTES} minutos ou mais na posição, nas cinco ligas. Tracejado: média da posição (50). "
+        "<br>A nota é relativa à liga de cada temporada; a linha se interrompe na troca de liga ou em temporada sem nota."
+    )
+    if seasons < len(history):
+        subtitle += " Na mesma temporada, dois pontos indicam duas ligas."
+    _apply_layout(figure, headline, subtitle, height=EVOLUTION_HEIGHT, theme=theme)
+    # Um jogador só: o título já o nomeia, então não há legenda e a margem de baixo encolhe.
+    return figure.update_layout(showlegend=False, margin={"b": EVOLUTION_MARGIN_BOTTOM})
 
 
 def _role_style(role: RadarRole, theme: ChartTheme) -> tuple[str, str]:

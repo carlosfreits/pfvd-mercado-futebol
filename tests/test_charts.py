@@ -10,13 +10,16 @@ from src.charts import (
     FADED_OPACITY,
     MISSING_CELL,
     NIGHT_THEME,
+    RadarRole,
     _cell_ink,
     _contrast,
     _diverging_rgb,
+    _league_segments,
     _market_headline,
     _rgb,
     diagnosis_chart,
     diagnosis_history_chart,
+    evolution_chart,
     market_chart,
     other_leagues_chart,
 )
@@ -142,3 +145,20 @@ def test_other_leagues_chart_draws_one_panel_per_league_with_the_same_score_axis
     assert all(shape.y0 == HIGHLIGHT_SCORE for shape in figure.layout.shapes if shape.type == "line")
     legend_names = [trace.name for trace in figure.data if trace.showlegend]
     assert len(legend_names) == len(set(legend_names))
+
+
+def test_evolution_breaks_the_line_on_league_change_and_missing_season() -> None:
+    history = pd.DataFrame(
+        {
+            "league": ["Premier_League", "Premier_League", "La_Liga", "La_Liga"],
+            "season": ["2020-2021", "2021-2022", "2022-2023", "2024-2025"],
+            "clubs": ["A", "A", "B", "B"],
+            "minutes": [1000.0] * 4,
+            "score": [40.0, 55.0, 60.0, 70.0],
+        }
+    )
+    assert [len(segment) for segment in _league_segments(history)] == [2, 1, 1]
+    figure = evolution_chart(history, "Jogador", "FB", RadarRole.PICK, theme=NIGHT_THEME)
+    assert len(figure.data) == 3
+    assert [annotation.text for annotation in figure.layout.annotations] == ["Premier League", "La Liga", "La Liga"]
+    assert figure.layout.meta["headline"] == "Jogador: acima da média como lateral em 3 de 4 temporadas avaliadas"
