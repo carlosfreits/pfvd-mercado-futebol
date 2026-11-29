@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 
 MIN_MINUTES = 720
+# Liga e temporada: a nota, o diagnóstico e as indicações valem dentro de cada uma.
+SCOPE_COLUMNS = ["league", "season"]
 BASE_SCORE = 50.0
 POINTS_PER_STD = 20.0
 
@@ -199,7 +201,11 @@ def _position_scores(group: pd.DataFrame, weights: dict[str, float]) -> pd.Serie
 
 
 def add_scores(players: pd.DataFrame) -> pd.DataFrame:
-    """Gera uma linha por jogador e posição listada, com `position_group` e `score`."""
+    """Gera uma linha por jogador e posição listada, com `position_group` e `score`.
+
+    A nota é padronizada dentro de cada liga, temporada e posição: 50 é a média da
+    posição naquela liga-temporada. Notas de ligas diferentes não estão na mesma escala.
+    """
     positions = [
         listed_positions(general, detailed)
         for general, detailed in zip(players["Pos"], players["position"], strict=True)
@@ -213,7 +219,7 @@ def add_scores(players: pd.DataFrame) -> pd.DataFrame:
     )
     scores = [
         _position_scores(group, POSITION_WEIGHTS[position])
-        for position, group in long.groupby("position_group")
+        for (*_, position), group in long.groupby([*SCOPE_COLUMNS, "position_group"])
     ]
     return long.assign(score=pd.concat(scores).reindex(long.index))
 

@@ -17,7 +17,7 @@ import pandas as pd
 from rapidfuzz import fuzz
 from unidecode import unidecode
 
-from src.rating import POSITION_WEIGHTS, add_scores
+from src.rating import POSITION_WEIGHTS, SCOPE_COLUMNS, add_scores
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ TEAM_COLUMNS = {
     "xg_against_res": "xg_against",
     "possession_std": "possession",
 }
-SCOPE_COLUMNS = ["league", "season"]
+
 MINUTES_PER_GAME = 90
 # Uma passagem é um jogador em um clube numa liga-temporada; quem troca de clube no meio da temporada tem duas.
 STINT_KEY = [*SCOPE_COLUMNS, "player_id", "Squad"]

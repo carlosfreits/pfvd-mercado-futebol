@@ -77,7 +77,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 
 | Status | Antes | Depois |
 |---|---|---|
-| 📋 | Nota padronizada por posição | Nota padronizada por liga, temporada e posição |
+| ✅ | Nota padronizada por posição | Nota padronizada por liga, temporada e posição |
 | 📋 | Usa a posição detalhada sempre que ela existe | Só quando bate com a `Pos` da temporada, porque o detalhe vem do perfil atual |
 | — | Mínimo fixo de 720 minutos | Sem mudança (D10) |
 | 📋 | `PriceModel`, `fit_price_model`, `add_expected_price` | Removidos |

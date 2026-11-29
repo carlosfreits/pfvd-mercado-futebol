@@ -164,11 +164,16 @@ def test_match_gives_value_only_to_longest_stint() -> None:
     assert matched["value_eur_m"].notna().tolist() == [False, True]
 
 
-def _players(count: int = 12, position: str = "DF (CB)") -> pd.DataFrame:
+def _players(
+    count: int = 12, position: str = "DF (CB)", league: str = "Premier_League", season: str = "2024-2025"
+) -> pd.DataFrame:
     metrics = {metric: [float(i) for i in range(count)] for metric in POSITION_WEIGHTS["CB"]}
     return pd.DataFrame(
         {
+            "league": [league] * count,
+            "season": [season] * count,
             "Player": [f"P{i}" for i in range(count)],
+            "stint": [f"P{i}" for i in range(count)],
             "Squad": ["Clube"] * count,
             "Pos": ["DF"] * count,
             "position": [position] * count,
@@ -176,6 +181,17 @@ def _players(count: int = 12, position: str = "DF (CB)") -> pd.DataFrame:
             **metrics,
         }
     )
+
+
+def test_scores_are_standardized_within_each_league_and_season() -> None:
+    weak = _players(league="Ligue_1")
+    strong = _players(league="Premier_League")
+    strong[list(POSITION_WEIGHTS["CB"])] = strong[list(POSITION_WEIGHTS["CB"])] * 3 + 10
+    strong["aerials_won_pct"] = weak["aerials_won_pct"]
+    scored = add_scores(pd.concat([weak, strong], ignore_index=True))
+    by_league = scored.pivot(index="Player", columns="league", values="score")
+    pd.testing.assert_series_equal(by_league["Ligue_1"], by_league["Premier_League"], check_names=False)
+    assert scored.groupby("league")["score"].mean().round(6).eq(50.0).all()
 
 
 def test_add_scores_filters_minutes_and_keeps_scale() -> None:
