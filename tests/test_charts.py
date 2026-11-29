@@ -10,6 +10,7 @@ from src.charts import (
     FADED_OPACITY,
     MISSING_CELL,
     NIGHT_THEME,
+    ChartTheme,
     RadarRole,
     _cell_ink,
     _contrast,
@@ -31,6 +32,7 @@ from src.rating import (
     diagnose_club,
     diagnosis_history,
     league_highlights,
+    season_history,
     shortlist,
     squad_floor,
 )
@@ -162,3 +164,22 @@ def test_evolution_breaks_the_line_on_league_change_and_missing_season() -> None
     assert len(figure.data) == 3
     assert [annotation.text for annotation in figure.layout.annotations] == ["Premier League", "La Liga", "La Liga"]
     assert figure.layout.meta["headline"] == "Jogador: acima da média como lateral em 3 de 4 temporadas avaliadas"
+
+
+@pytest.mark.parametrize("theme", [ARTICLE_THEME, NIGHT_THEME])
+def test_every_new_chart_renders_in_both_themes(players: pd.DataFrame, theme: ChartTheme) -> None:
+    history = diagnosis_history(players, "Premier_League", CLUB)
+    result = shortlist(players, CASE, CLUB, "FB", age_range=(18.0, 30.0))
+    player_id = players.loc[players["stint"] == result.picks["stint"].iloc[0], "player_id"].iloc[0]
+    highlights = league_highlights(players, CASE.season, "FB", ["Premier_League"])
+    figures = [
+        diagnosis_chart(players, CASE, diagnose_club(players, CASE, CLUB), CLUB, theme=theme),
+        diagnosis_history_chart(history, CASE, CLUB, theme=theme),
+        market_chart(players, CASE, result.picks, CLUB, "FB", (18.0, 30.0), theme=theme),
+        other_leagues_chart(players, CASE.season, "FB", ["Premier_League"], highlights, theme=theme),
+        evolution_chart(season_history(players, player_id, "FB"), "Jogador", "FB", RadarRole.PICK, theme=theme),
+    ]
+    for figure in figures:
+        assert figure.layout.paper_bgcolor == theme.surface
+        assert figure.layout.meta["headline"]
+        figure.to_json()

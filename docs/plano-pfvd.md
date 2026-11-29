@@ -84,7 +84,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 - [x] **Novo, Evolução do jogador:** linha da nota por temporada. A linha se interrompe quando o jogador muda de liga ou fica uma temporada sem nota, e cada trecho recebe o nome da liga. Ajuste: o marcador não muda por liga, porque cor e forma já identificam o papel do jogador em todas as telas
 - [x] Decisão (*dumbbell*) e radar: só trocar o nome pelo `player_id` e rever os textos (rótulo `stint`; sobrenome curto que preserva o clube de homônimos; subtítulo do radar sem número fixo)
 - [x] Remover o traço do preço atual até o esperado, e os textos sobre o modelo de preço (feito junto com a reescrita do gráfico de mercado, que dependia inteiro do modelo)
-- [ ] Testes de fumaça dos gráficos novos 🧪
+- [x] Testes de fumaça dos gráficos novos 🧪
 
 ## Etapa 5. Dashboard (`app.py`, `src/ui.py`)
 
