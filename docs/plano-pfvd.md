@@ -27,7 +27,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 
 - [x] Criar a branch `pfvd`
 - [x] Registrar o plano e o histórico de mudanças em `docs/`
-- [ ] Rodar `uv sync` e confirmar que os testes atuais passam sem os dados. Esse resultado é a linha de base.
+- [x] Rodar `uv sync` e confirmar que os testes atuais passam sem os dados. Linha de base: 31 passaram e 3 foram ignorados (os que dependem da base).
 - [x] Decidir título, regra de sustentação, mínimo de minutos e orçamento
 
 ## Etapa 1. Leitura do FBref (`src/prepare.py`)
