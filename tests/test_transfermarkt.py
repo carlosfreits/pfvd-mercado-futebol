@@ -7,9 +7,13 @@ import pandas as pd
 import pytest
 
 from src.transfermarkt import (
+    CONFIDENCE_HIGH,
+    CONFIDENCE_MEDIUM,
     FORMAT_EN,
     FORMAT_PT,
     TRANSFERMARKT_SUBDIR,
+    link_players,
+    normalize_name,
     parse_value,
     player_table,
     read_transfermarkt,
@@ -98,3 +102,63 @@ def test_tm_players_marks_exact_and_approximate_birth_years() -> None:
     assert table.loc[2, ["birth_year", "birth_year_exact"]].tolist() == [1995, False]
     assert str(table.loc[1, "value_updated"]) == "2025-05-30"
     assert pd.isna(table.loc[2, "value_updated"])
+
+
+def test_normalize_name_removes_accents_and_punctuation() -> None:
+    assert normalize_name("Fábio  O'Shea-Muñoz") == "fabio o shea munoz"
+
+
+def _fbref(rows: list[tuple[str, str, float, str]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["player_id", "Player", "Born", "league"])
+
+
+def _market(rows: list[tuple[int, str, float, bool, str]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["tm_id", "tm_name", "birth_year", "birth_year_exact", "leagues"])
+
+
+def _linked(fbref: pd.DataFrame, market: pd.DataFrame) -> dict[str, int]:
+    return link_players(fbref, market).set_index("player_id")["tm_id"].to_dict()
+
+
+def test_link_requires_the_same_exact_birth_year() -> None:
+    fbref = _fbref([("a", "João Silva", 2000, "La_Liga")])
+    assert _linked(fbref, _market([(1, "Joao Silva", 1999, True, "La_Liga")])) == {}
+    assert _linked(fbref, _market([(1, "Joao Silva", 2000, True, "La_Liga")])) == {"a": 1}
+
+
+def test_link_accepts_one_year_of_difference_when_only_the_age_is_known() -> None:
+    fbref = _fbref([("a", "João Silva", 2000, "La_Liga")])
+    assert _linked(fbref, _market([(1, "Joao Silva", 1999, False, "La_Liga")])) == {"a": 1}
+    assert _linked(fbref, _market([(1, "Joao Silva", 1998, False, "La_Liga")])) == {}
+
+
+def test_link_requires_a_league_in_common() -> None:
+    fbref = _fbref([("a", "João Silva", 2000, "La_Liga"), ("a", "João Silva", 2000, "Ligue_1")])
+    assert _linked(fbref, _market([(1, "Joao Silva", 2000, True, "Ligue_1;Serie_A_TIM")])) == {"a": 1}
+    assert _linked(fbref, _market([(1, "Joao Silva", 2000, True, "Bundesliga")])) == {}
+
+
+def test_single_word_names_need_the_same_name_and_exact_year() -> None:
+    fbref = _fbref([("a", "Marcelo Hermes", 1995, "Serie_A_TIM"), ("b", "Rodri", 1996, "La_Liga")])
+    market = _market([(1, "Marcelo", 1995, True, "Serie_A_TIM"), (2, "Rodri", 1996, False, "La_Liga")])
+    assert _linked(fbref, market) == {}
+    assert _linked(fbref, _market([(2, "Rodri", 1996, True, "La_Liga")])) == {"b": 2}
+
+
+def test_multi_word_name_inside_another_needs_exact_year_and_gets_medium_confidence() -> None:
+    fbref = _fbref([("a", "José Luis Gayà", 1995, "La_Liga")])
+    links = link_players(fbref, _market([(1, "José Gayà", 1995, True, "La_Liga")]))
+    assert links[["tm_id", "confidence"]].values.tolist() == [[1, CONFIDENCE_MEDIUM]]
+    assert _linked(fbref, _market([(1, "José Gayà", 1995, False, "La_Liga")])) == {}
+
+
+def test_a_tie_for_the_best_candidate_leaves_the_player_unlinked() -> None:
+    fbref = _fbref([("a", "Vitinha Silva", 2000, "Serie_A_TIM")])
+    market = _market([(1, "Vitinha Silva", 2000, True, "Serie_A_TIM"), (2, "Vitinha Silva", 2000, True, "Serie_A_TIM")])
+    assert _linked(fbref, market) == {}
+
+
+def test_each_transfermarkt_player_goes_to_a_single_fbref_player() -> None:
+    fbref = _fbref([("a", "Nico Williams", 2002, "La_Liga"), ("b", "Nico Willians", 2002, "La_Liga")])
+    links = link_players(fbref, _market([(1, "Nico Williams", 2002, True, "La_Liga")]))
+    assert links[["player_id", "tm_id", "confidence"]].values.tolist() == [["a", 1, CONFIDENCE_HIGH]]

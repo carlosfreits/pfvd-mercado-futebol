@@ -19,6 +19,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
+from rapidfuzz import fuzz
+from unidecode import unidecode
 
 from src.scope import LEAGUES
 
@@ -36,6 +38,11 @@ POSITION_NOT_FOUND = "Posição não encontrada"
 DATE_FORMAT = "%b %d, %Y"
 # Ano em que a idade do formato português foi registrada (coleta de 2025).
 AGE_REFERENCE_YEAR = 2025
+NAME_SIMILARITY_CUTOFF = 90.0
+SUBSET_SCORE = NAME_SIMILARITY_CUTOFF
+# Alta: nome idêntico e ano de nascimento exato. Média: as demais ligações aceitas.
+CONFIDENCE_HIGH = "alta"
+CONFIDENCE_MEDIUM = "média"
 
 
 def parse_value(raw: object, source_format: str) -> float:
@@ -124,3 +131,81 @@ def tm_players(raw: pd.DataFrame) -> pd.DataFrame:
             "source_format": table["source_format"],
         }
     )
+
+
+def normalize_name(name: object) -> str:
+    """Remove acentos e pontuação para comparar nomes entre as fontes."""
+    return " ".join(re.sub(r"[^a-z ]", " ", unidecode(str(name)).lower()).split())
+
+
+def name_score(fbref_name: str, tm_name: str, exact_year: bool) -> float:
+    """Semelhança entre dois nomes já normalizados, de 0 a 100, sem depender da ordem das palavras.
+
+    - Nomes de uma palavra só exigem igualdade exata, porque são os que mais se repetem.
+    - Os demais usam `token_sort_ratio`, que compara os nomes inteiros. O `token_set_ratio`
+      da versão anterior dava 100 quando um nome estava contido no outro ("marcelo hermes" ×
+      "marcelo").
+    - Um nome de duas ou mais palavras contido no outro ("jose gaya" × "jose luis gaya")
+      só é aceito com ano de nascimento exato, e recebe `SUBSET_SCORE`, que leva à confiança média.
+    """
+    fbref_words, tm_words = fbref_name.split(), tm_name.split()
+    if len(fbref_words) == 1 or len(tm_words) == 1:
+        return 100.0 if fbref_name == tm_name else 0.0
+    score = float(fuzz.token_sort_ratio(fbref_name, tm_name))
+    shorter, longer = sorted((set(fbref_words), set(tm_words)), key=len)
+    if score < NAME_SIMILARITY_CUTOFF and exact_year and shorter < longer:
+        return SUBSET_SCORE
+    return score
+
+
+def _candidates(players: pd.DataFrame, market: pd.DataFrame) -> pd.DataFrame:
+    """Todos os pares FBref × Transfermarkt que passam nas regras, com a semelhança do nome."""
+    fbref = players.groupby("player_id").agg(
+        names=("Player", lambda names: sorted({normalize_name(name) for name in names})),
+        born=("Born", "first"),
+        leagues=("league", lambda leagues: set(leagues)),
+    )
+    market = market.assign(key=market["tm_name"].map(normalize_name), league_set=market["leagues"].str.split(";").map(set))
+    by_year = {int(year): rows for year, rows in market.dropna(subset=["birth_year"]).groupby("birth_year")}
+    rows = []
+    for player_id, names, born, leagues in fbref.itertuples(name=None):
+        if pd.isna(born):
+            continue
+        pool = [by_year[year] for year in range(int(born) - 1, int(born) + 2) if year in by_year]
+        for candidate in pd.concat(pool).itertuples() if pool else []:
+            exact = bool(candidate.birth_year_exact)
+            if exact and candidate.birth_year != born:
+                continue
+            single_word = min(len(name.split()) for name in names) == 1 or len(candidate.key.split()) == 1
+            if single_word and not exact:
+                continue
+            if not leagues & candidate.league_set:
+                continue
+            score = max(name_score(name, candidate.key, exact) for name in names)
+            if score >= NAME_SIMILARITY_CUTOFF:
+                rows.append((player_id, candidate.tm_id, score, exact))
+    return pd.DataFrame(rows, columns=["player_id", "tm_id", "name_score", "birth_year_exact"])
+
+
+def _unique_best(candidates: pd.DataFrame, key: str) -> pd.DataFrame:
+    """Fica, para cada `key`, só com o melhor par; empate no melhor valor descarta a chave inteira."""
+    best = candidates[candidates["name_score"] == candidates.groupby(key)["name_score"].transform("max")]
+    return best[~best.duplicated(key, keep=False)]
+
+
+def link_players(players: pd.DataFrame, market: pd.DataFrame) -> pd.DataFrame:
+    """Liga cada jogador do FBref (`player_id`) a no máximo um do Transfermarkt (`tm_id`), e vice-versa.
+
+    `players` deve ter todas as linhas do FBref, inclusive as com menos de 720 minutos:
+    elas também mostram em que ligas o jogador passou.
+
+    Regras: aparecer na mesma liga nas duas fontes; ano de nascimento igual quando o
+    Transfermarkt tem a data, ou com até um ano de diferença quando só tem a idade; nome
+    com semelhança de pelo menos `NAME_SIMILARITY_CUTOFF`; e, para nomes de uma palavra
+    só, nome idêntico e ano exato. Quando há empate no melhor candidato, o jogador fica
+    sem ligação: na dúvida, o cartão mostra "sem dado" em vez de um valor de outra pessoa.
+    """
+    candidates = _candidates(players, market)
+    links = _unique_best(_unique_best(candidates, "player_id"), "tm_id")
+    exact_match = (links["name_score"] == 100) & links["birth_year_exact"]
+    return links.assign(confidence=exact_match.map({True: CONFIDENCE_HIGH, False: CONFIDENCE_MEDIUM})).reset_index(drop=True)

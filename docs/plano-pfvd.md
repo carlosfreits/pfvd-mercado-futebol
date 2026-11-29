@@ -62,12 +62,12 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] `parse_value` para os dois formatos. Inglês: `€35.00m` e `€500k`. Português: `€7.00` = 7 milhões e `€200` = 200 mil 🧪
 - [x] Remover as linhas "Nome não encontrado" e as repetições por `ID`, ficando com a linha que tem posição conhecida 🧪
 - [x] Gerar `tm_players.csv` com uma linha por ID: nome, nascimento (data ou idade), valor, data da atualização, clube atual, posição, altura e nacionalidade
-- [ ] Junção mais rígida que a atual 🧪:
-  - [ ] Trocar `token_set_ratio`, que dá 100 quando um nome contém o outro ("Marcelo Hermes" × "Marcelo"), por uma comparação que não aceite isso
-  - [ ] Exigir que o jogador apareça na mesma liga nas duas fontes
-  - [ ] Ano de nascimento igual no formato inglês e ±1 ano no português (que só traz a idade)
-  - [ ] Nomes de uma palavra só: exigir nome idêntico e ano exato
-  - [ ] Usar cada registro uma única vez e, em caso de empate, preferir a liga em comum
+- [x] Junção mais rígida que a atual 🧪:
+  - [x] Trocar `token_set_ratio`, que dá 100 quando um nome contém o outro ("Marcelo Hermes" × "Marcelo"), por `token_sort_ratio` (≥ 90). Ajuste feito ao ver os dados: um nome de duas ou mais palavras contido no outro ("José Gayà" × "José Luis Gayà") é aceito só com ano exato, e sempre com confiança média
+  - [x] Exigir que o jogador apareça na mesma liga nas duas fontes, considerando todas as passagens do FBref, inclusive as com menos de 720 minutos
+  - [x] Ano de nascimento igual no formato inglês e ±1 ano no português (que só traz a idade)
+  - [x] Nomes de uma palavra só: exigir nome idêntico e ano exato
+  - [x] Usar cada registro uma única vez. Em caso de empate no melhor candidato, o jogador fica sem ligação (a liga em comum já é obrigatória)
 - [ ] Gerar `tm_links.csv` com `player_id`, `tm_id`, grau de semelhança, método e nível de confiança
 - [ ] 🔒 Conferir à mão uma amostra de cerca de 100 junções e registrar a precisão em `mudancas-pfvd.md`
 - [ ] Registrar a cobertura no `coverage.json`: total, por liga-temporada e entre os jogadores com minutos suficientes
