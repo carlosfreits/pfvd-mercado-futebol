@@ -31,8 +31,6 @@ from src.prepare import (
 from src.rating import (
     MIN_MINUTES,
     POSITION_WEIGHTS,
-    PriceModel,
-    add_expected_price,
     add_scores,
     listed_positions,
     percentile_profile,
@@ -222,38 +220,14 @@ def test_score_uses_per_90_rates_not_totals() -> None:
     pd.testing.assert_series_equal(add_scores(players)["score"], add_scores(doubled)["score"])
 
 
-def _price_model(error_factor: float = 2.0) -> PriceModel:
-    return PriceModel(
-        score_coef=0.0,
-        age_coef=0.0,
-        age_squared_coef=0.0,
-        position_intercepts={"FB": 1.0},
-        r_squared=0.5,
-        r_squared_age_only=0.4,
-        typical_error_factor=error_factor,
-        n_rows=2,
-    )
-
-
-def test_undervalued_only_when_discount_exceeds_model_error() -> None:
-    players = pd.DataFrame(
-        {"score": [60.0, 60.0], "Age": [25.0, 25.0], "position_group": ["FB", "FB"], "value_eur_m": [4.0, 6.0]}
-    )
-    result = add_expected_price(players, _price_model(error_factor=2.0))
-    assert result["expected_value_eur_m"].tolist() == [10.0, 10.0]
-    assert result["undervalued"].tolist() == [True, False]
-
-
 def test_shortlist_applies_every_decision_rule() -> None:
-    base = {"position_group": "FB", "minutes": 1000.0, "in_market": True, "undervalued": True}
+    base = {"position_group": "FB", "minutes": 1000.0}
     players = pd.DataFrame(
         [
             {**base, "Player": "Titular", "Squad": "Caso", "score": 40.0, "value_eur_m": 5.0},
             {**base, "Player": "Indicado", "Squad": "X", "score": 60.0, "value_eur_m": 10.0},
             {**base, "Player": "Caro", "Squad": "X", "score": 70.0, "value_eur_m": 50.0},
             {**base, "Player": "Pior", "Squad": "X", "score": 30.0, "value_eur_m": 5.0},
-            {**base, "Player": "PrecoJusto", "Squad": "X", "score": 60.0, "value_eur_m": 5.0, "undervalued": False},
-            {**base, "Player": "ForaMercado", "Squad": "Y", "score": 60.0, "value_eur_m": 5.0, "in_market": False},
         ]
     )
     assert shortlist(players, "Caso", "FB", budget_eur_m=20.0)["Player"].tolist() == ["Indicado"]
