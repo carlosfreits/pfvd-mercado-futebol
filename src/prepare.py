@@ -7,15 +7,11 @@ from __future__ import annotations
 
 import json
 import logging
-import math
-import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
 import pandas as pd
-from rapidfuzz import fuzz
-from unidecode import unidecode
 
 from src.rating import POSITION_WEIGHTS, add_scores, agreement_summary, equal_weight_rank_agreement
 from src.scope import CURRENT_SEASON, LEAGUES, SCOPE_COLUMNS, SEASONS
@@ -24,7 +20,6 @@ logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 FBREF_PLAYERS_SUBDIR = Path("FbRef") / "player_data"
 FBREF_SQUADS_SUBDIR = Path("FbRef_squads")
@@ -34,8 +29,6 @@ CASE_SEASON = CURRENT_SEASON
 CASE_CLUB = "Brentford"
 LEAGUE_LABEL = "Premier League 2024-25"
 
-NAME_SCORE_CUTOFF = 85.0
-MIN_CLUB_COVERAGE = 0.6
 IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes", "player_link"]
 PLAYER_ID_PATTERN = r"/players/([0-9a-f]{8})/"
 # Salário semanal estimado, do perfil atual do jogador. Só é mostrado em 2024-25.
@@ -60,32 +53,6 @@ TEAM_COLUMNS = {
 MINUTES_PER_GAME = 90
 # Uma passagem é um jogador em um clube numa liga-temporada; quem troca de clube no meio da temporada tem duas.
 STINT_KEY = [*SCOPE_COLUMNS, "player_id", "Squad"]
-MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
-VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
-UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
-TM_TO_FBREF_CLUB = {
-    "Man Utd": "Manchester Utd",
-    "Man City": "Manchester City",
-    "Nott'm Forest": "Nott'ham Forest",
-    "Newcastle": "Newcastle Utd",
-}
-
-
-def parse_value(raw: object) -> float:
-    """Converte `€35.00m` ou `€500k` em milhões de euros; o resto vira NaN.
-
-    Valores sem unidade são rejeitados de propósito: `€300` pode significar 300 mil,
-    e adivinhar a unidade distorceria a escala em até mil vezes.
-    """
-    match = VALUE_PATTERN.match(str(raw).strip())
-    if match is None:
-        return math.nan
-    return float(match.group(1)) * UNIT_TO_MILLIONS[match.group(2)]
-
-
-def normalize_name(name: object) -> str:
-    """Remove acentos e pontuação para comparar nomes entre as fontes."""
-    return " ".join(re.sub(r"[^a-z ]", " ", unidecode(str(name)).lower()).split())
 
 
 def _to_number(column: pd.Series) -> pd.Series:
@@ -170,68 +137,6 @@ def possible_minutes(teams: pd.DataFrame) -> dict[str, int]:
     """Minutos que um jogador poderia ter jogado em cada liga-temporada: 3.420 com 38 rodadas, 3.060 com 34."""
     by_scope = teams.groupby(SCOPE_COLUMNS)["possible_minutes"].max()
     return {f"{league}/{season}": int(minutes) for (league, season), minutes in by_scope.items()}
-
-
-def load_transfermarkt(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """Lê o Transfermarkt, retirando repetições e convertendo valor e clube."""
-    market = pd.read_csv(raw_dir / "transfermarkt_jogadores.csv").drop_duplicates("ID")
-    return market.assign(
-        value_eur_m=market["Value"].map(parse_value),
-        birth_year=pd.to_datetime(market["DOB"], errors="coerce", format="%b %d, %Y").dt.year,
-        name_key=market["Name"].map(normalize_name),
-        tm_club=market["Team"].replace(TM_TO_FBREF_CLUB),
-    ).dropna(subset=["value_eur_m", "birth_year"])
-
-
-def match_players(fbref: pd.DataFrame, market: pd.DataFrame) -> pd.DataFrame:
-    """Associa cada registro do Transfermarkt a no máximo uma linha do FBref.
-
-    Exige mesmo ano de nascimento e nome parecido. Empates vão para a maior
-    similaridade e, depois, para a passagem com mais minutos.
-    """
-    keys = fbref["Player"].map(normalize_name)
-    candidates = []
-    for index, player_key, born, minutes in zip(
-        fbref.index, keys, fbref["Born"], fbref["minutes"], strict=True
-    ):
-        same_year = market[market["birth_year"] == born]
-        for _, row in same_year.iterrows():
-            similarity = fuzz.token_set_ratio(player_key, row["name_key"])
-            if similarity >= NAME_SCORE_CUTOFF:
-                candidates.append((similarity, minutes, index, row["ID"], row))
-
-    candidates.sort(key=lambda item: (-item[0], -item[1]))
-    used_rows: set[int] = set()
-    used_ids: set[object] = set()
-    matches = []
-    for similarity, _, index, tm_id, row in candidates:
-        if index in used_rows or tm_id in used_ids:
-            continue
-        used_rows.add(index)
-        used_ids.add(tm_id)
-        matches.append(
-            {
-                "fb_index": index,
-                "tm_id": tm_id,
-                "tm_name": row["Name"],
-                "tm_club": row["tm_club"],
-                "value_eur_m": row["value_eur_m"],
-                "value_updated": row["Value last updated"],
-                "match_score": similarity,
-            }
-        )
-    joined = pd.DataFrame(matches, columns=["fb_index", *MATCH_COLUMNS]).set_index("fb_index")
-    return fbref.join(joined, how="left")
-
-
-def club_coverage(players: pd.DataFrame) -> pd.Series:
-    """Fração dos jogadores de cada clube que recebeu valor de mercado."""
-    unique_players = players.drop_duplicates(["Player", "Squad"])
-    return (
-        unique_players.groupby("Squad")["value_eur_m"]
-        .apply(lambda values: values.notna().mean())
-        .sort_values(ascending=False)
-    )
 
 
 def add_stint_labels(players: pd.DataFrame) -> pd.DataFrame:

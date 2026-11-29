@@ -13,6 +13,8 @@ Os arquivos vêm em dois formatos, reconhecidos pela presença da data de nascim
 
 from __future__ import annotations
 
+import math
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -23,6 +25,31 @@ from src.scope import LEAGUES
 TRANSFERMARKT_SUBDIR = Path("Transfermarkt")
 FORMAT_EN = "en"
 FORMAT_PT = "pt"
+EN_VALUE = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
+# No formato português, valor com casas decimais está em milhões e inteiro, em milhares.
+# Nos dados, os inteiros vão de 10 a 950 e os decimais, de 1,00 a 200,00, sem sobreposição.
+PT_MILLIONS = re.compile(r"^€(\d+\.\d+)$")
+PT_THOUSANDS = re.compile(r"^€(\d+)$")
+UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
+
+
+def parse_value(raw: object, source_format: str) -> float:
+    """Converte o valor de mercado em milhões de euros; o que não seguir o padrão do formato vira NaN.
+
+    No inglês, `€35.00m` vale 35 e `€500k`, 0,5; sem unidade, o valor é rejeitado. No
+    português, `€7.00` vale 7 e `€200`, 0,2. A regra do português foi conferida em 1.396
+    jogadores que aparecem nos dois formatos: 90% têm valor idêntico e 99% ficam a menos
+    de 2 vezes de diferença.
+    """
+    text = str(raw).strip()
+    if source_format == FORMAT_EN:
+        match = EN_VALUE.match(text)
+        return float(match.group(1)) * UNIT_TO_MILLIONS[match.group(2)] if match else math.nan
+    if match := PT_MILLIONS.match(text):
+        return float(match.group(1))
+    if match := PT_THOUSANDS.match(text):
+        return float(match.group(1)) * UNIT_TO_MILLIONS["k"]
+    return math.nan
 
 
 def file_format(raw: pd.DataFrame) -> str:

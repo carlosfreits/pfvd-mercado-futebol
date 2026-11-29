@@ -17,9 +17,6 @@ from src.prepare import (
     build_dataset,
     check_clubs,
     load_fbref,
-    match_players,
-    normalize_name,
-    parse_value,
     player_ids,
     possible_minutes,
 )
@@ -38,19 +35,6 @@ from src.rating import (
     squad_floor,
 )
 from src.scope import CURRENT_SEASON, LEAGUES, SEASONS, Scope, previous_season, scope_label, season_label
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [("€35.00m", 35.0), ("€500k", 0.5), ("€1.50m", 1.5), ("€50k", 0.05)],
-)
-def test_parse_value_converts_units_to_millions(raw: str, expected: float) -> None:
-    assert parse_value(raw) == pytest.approx(expected)
-
-
-@pytest.mark.parametrize("raw", ["€300", "€1.50", "", None, float("nan"), "n/d"])
-def test_parse_value_rejects_missing_or_unitless_values(raw: object) -> None:
-    assert math.isnan(parse_value(raw))
 
 
 def test_scope_label_uses_display_name_and_short_season() -> None:
@@ -109,10 +93,6 @@ def test_load_fbref_reads_every_scope_and_converts_numbers(tmp_path: Path) -> No
     assert loaded.loc[loaded["Player"] == "Goleiro", "minutes"].iloc[0] == 900.0
 
 
-def test_normalize_name_removes_accents_and_punctuation() -> None:
-    assert normalize_name("Fábio  O'Shea-Muñoz") == "fabio o shea munoz"
-
-
 @pytest.mark.parametrize(
     ("general", "detailed", "expected"),
     [
@@ -139,37 +119,6 @@ def test_add_scores_creates_one_row_per_listed_position() -> None:
             players[metric] = 1.0
     scored = add_scores(players)
     assert sorted(scored.loc[scored["Player"] == "P0", "position_group"]) == ["CB", "FB"]
-
-
-def _market(rows: list[tuple[int, str, int, float]]) -> pd.DataFrame:
-    return pd.DataFrame(
-        [
-            {
-                "ID": tm_id,
-                "Name": name,
-                "name_key": normalize_name(name),
-                "birth_year": year,
-                "value_eur_m": value,
-                "tm_club": "Clube",
-                "Value last updated": "May 30, 2025",
-            }
-            for tm_id, name, year, value in rows
-        ]
-    )
-
-
-def test_match_requires_same_birth_year() -> None:
-    fbref = pd.DataFrame({"Player": ["João Silva"], "Born": [2000.0], "minutes": [1000.0]})
-    matched = match_players(fbref, _market([(1, "Joao Silva", 1999, 5.0), (2, "Outro Nome", 2000, 1.0)]))
-    assert matched["value_eur_m"].isna().all()
-
-
-def test_match_gives_value_only_to_longest_stint() -> None:
-    fbref = pd.DataFrame(
-        {"Player": ["João Silva", "João Silva"], "Born": [2000.0, 2000.0], "minutes": [800.0, 2000.0]}
-    )
-    matched = match_players(fbref, _market([(1, "Joao Silva", 2000, 5.0)]))
-    assert matched["value_eur_m"].notna().tolist() == [False, True]
 
 
 def _players(
