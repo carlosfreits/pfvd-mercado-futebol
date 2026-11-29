@@ -48,9 +48,9 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] Usar a posição detalhada (`position`, que vem do perfil atual) só quando ela bate com a `Pos` da temporada. Caso contrário, usar a posição geral. 🧪
 - [x] Remover `PriceModel`, `fit_price_model` e `add_expected_price`
 - [x] Fazer `squad_floor`, `diagnose_club` e `shortlist` receberem liga e temporada (um `Scope`)
-- [ ] Nova `shortlist`: nota acima da média do elenco, minutos mínimos e faixa de idade, com dois parâmetros opcionais 🧪
-  - [ ] `require_sustained` (desligado por padrão): exige nota acima da média também na temporada anterior
-  - [ ] `budget_eur_m` (desligado por padrão, aceito só em 2024-25): exclui quem tem valor acima do orçamento e devolve à parte quem não tem valor, sem descartar ninguém em silêncio
+- [x] Nova `shortlist`: nota acima da média do elenco, minutos mínimos e faixa de idade, com dois parâmetros opcionais 🧪
+  - [x] `require_sustained` (desligado por padrão): exige nota acima da média também na temporada anterior
+  - [x] `budget_eur_m` (desligado por padrão, aceito só em 2024-25): exclui quem tem valor acima do orçamento e devolve à parte quem não tem valor, sem descartar ninguém em silêncio
 - [ ] Na regra de sustentação, tratar quem não tem temporada anterior (recém-promovidos, vindos de fora das 5 ligas) e quem mudou de liga 🧪
 - [ ] Usar `player_id` em `percentile_profile`, `rank_player_metrics`, `lowest_player_metrics` e afins. Hoje essas funções usam o nome. 🧪
 - [ ] Calcular `equal_weight_rank_agreement` por liga-temporada e guardar o resultado no relatório

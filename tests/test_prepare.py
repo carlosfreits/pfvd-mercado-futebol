@@ -231,23 +231,45 @@ def _scoped(rows: list[dict[str, object]], scope: Scope = CASE_SCOPE) -> pd.Data
     return pd.DataFrame(rows).assign(league=scope.league, season=scope.season)
 
 
-def test_shortlist_applies_every_decision_rule() -> None:
-    base = {"position_group": "FB", "minutes": 1000.0}
-    players = pd.concat(
+def _market_rows() -> pd.DataFrame:
+    base = {"position_group": "FB", "minutes": 1000.0, "Age": 25.0}
+    return pd.concat(
         [
             _scoped(
                 [
-                    {**base, "Player": "Titular", "Squad": "Caso", "score": 40.0, "value_eur_m": 5.0},
-                    {**base, "Player": "Indicado", "Squad": "X", "score": 60.0, "value_eur_m": 10.0},
-                    {**base, "Player": "Caro", "Squad": "X", "score": 70.0, "value_eur_m": 50.0},
-                    {**base, "Player": "Pior", "Squad": "X", "score": 30.0, "value_eur_m": 5.0},
+                    {**base, "player_id": "t", "Player": "Titular", "Squad": "Caso", "score": 40.0, "value_eur_m": 5.0},
+                    {**base, "player_id": "i", "Player": "Indicado", "Squad": "X", "score": 60.0, "value_eur_m": 10.0},
+                    {**base, "player_id": "c", "Player": "Caro", "Squad": "X", "score": 70.0, "value_eur_m": 50.0},
+                    {**base, "player_id": "p", "Player": "Pior", "Squad": "X", "score": 30.0, "value_eur_m": 5.0},
+                    {**base, "player_id": "v", "Player": "Veterano", "Squad": "X", "score": 65.0, "value_eur_m": 2.0, "Age": 34.0},
+                    {**base, "player_id": "s", "Player": "SemValor", "Squad": "X", "score": 55.0, "value_eur_m": math.nan},
                 ]
             ),
-            _scoped([{**base, "Player": "OutraLiga", "Squad": "Z", "score": 90.0, "value_eur_m": 5.0}], OTHER_SCOPE),
+            _scoped([{**base, "player_id": "o", "Player": "OutraLiga", "Squad": "Z", "score": 90.0, "value_eur_m": 5.0}], OTHER_SCOPE),
         ],
         ignore_index=True,
     )
-    assert shortlist(players, CASE_SCOPE, "Caso", "FB", budget_eur_m=20.0)["Player"].tolist() == ["Indicado"]
+
+
+def test_shortlist_keeps_players_above_the_squad_in_the_same_scope() -> None:
+    picks = shortlist(_market_rows(), CASE_SCOPE, "Caso", "FB").picks
+    assert picks["Player"].tolist() == ["Caro", "Veterano", "Indicado", "SemValor"]
+
+
+def test_shortlist_filters_by_age_range() -> None:
+    picks = shortlist(_market_rows(), CASE_SCOPE, "Caso", "FB", age_range=(18.0, 30.0)).picks
+    assert "Veterano" not in picks["Player"].tolist()
+
+
+def test_budget_keeps_unpriced_players_apart_instead_of_dropping_them() -> None:
+    result = shortlist(_market_rows(), CASE_SCOPE, "Caso", "FB", budget_eur_m=20.0)
+    assert result.picks["Player"].tolist() == ["Veterano", "Indicado"]
+    assert result.unpriced["Player"].tolist() == ["SemValor"]
+
+
+def test_budget_is_refused_outside_the_current_season() -> None:
+    with pytest.raises(ValueError, match="2024-2025"):
+        shortlist(_market_rows(), Scope("Premier_League", "2023-2024"), "Caso", "FB", budget_eur_m=20.0)
 
 
 def test_diagnosis_and_squad_floor_only_use_the_chosen_scope() -> None:

@@ -16,10 +16,12 @@ deliberadas em relação ao original:
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import numpy as np
 import pandas as pd
 
-from src.scope import SCOPE_COLUMNS, Scope, in_scope
+from src.scope import CURRENT_SEASON, SCOPE_COLUMNS, Scope, in_scope, previous_season
 
 MIN_MINUTES = 720
 BASE_SCORE = 50.0
@@ -295,17 +297,63 @@ def squad_floor(players: pd.DataFrame, scope: Scope, club: str, position: str) -
     return float(np.average(squad["score"], weights=squad["minutes"])) if len(squad) else 0.0
 
 
-def shortlist(players: pd.DataFrame, scope: Scope, club: str, position: str, budget_eur_m: float) -> pd.DataFrame:
-    """Lista reforços da mesma liga-temporada: melhores que o elenco e dentro do orçamento."""
+class Shortlist(NamedTuple):
+    """Indicados e, com orçamento, quem passa nas regras de desempenho mas não tem valor conhecido.
+
+    Os sem valor ficam à parte para não sumirem em silêncio: não se sabe se cabem no orçamento.
+    """
+
+    picks: pd.DataFrame
+    unpriced: pd.DataFrame
+
+
+def previous_season_scores(players: pd.DataFrame, season: str, position: str) -> pd.Series:
+    """Nota de cada jogador na posição na temporada anterior, em qualquer das cinco ligas.
+
+    Com mais de uma passagem, vale a média ponderada por minutos. A nota é relativa à
+    liga em que ele jogou, então quem mudou de liga é comparado com a média da liga antiga.
+    """
+    previous = previous_season(season)
+    rows = players[(players["season"] == previous) & (players["position_group"] == position)]
+    if rows.empty:
+        return pd.Series(dtype=float)
+    weighted = rows.assign(points=rows["score"] * rows["minutes"]).groupby("player_id")[["points", "minutes"]].sum()
+    return weighted["points"] / weighted["minutes"]
+
+
+def shortlist(
+    players: pd.DataFrame,
+    scope: Scope,
+    club: str,
+    position: str,
+    age_range: tuple[float, float] | None = None,
+    budget_eur_m: float | None = None,
+    require_sustained: bool = False,
+) -> Shortlist:
+    """Lista reforços da mesma liga-temporada, da maior nota para a menor.
+
+    Regras: nota acima da média do elenco na posição e, se informada, idade na faixa.
+    Opcionais: exigir nota acima da média também na temporada anterior e limitar ao
+    orçamento. O orçamento só vale em `CURRENT_SEASON`, a única em que o valor do
+    Transfermarkt é da mesma época do desempenho.
+    """
+    if budget_eur_m is not None and scope.season != CURRENT_SEASON:
+        raise ValueError(f"O orçamento só pode ser usado em {CURRENT_SEASON}: o valor de mercado é de 2025.")
     scoped = in_scope(players, scope)
     group = scoped[scoped["position_group"] == position]
-    floor = squad_floor(players, scope, club, position)
-    selected = group[
-        (group["Squad"] != club)
-        & (group["value_eur_m"] <= budget_eur_m)
-        & (group["score"] > floor)
-    ]
-    return selected.sort_values("score", ascending=False).reset_index(drop=True)
+    selected = group[(group["Squad"] != club) & (group["score"] > squad_floor(players, scope, club, position))]
+    if age_range is not None:
+        selected = selected[selected["Age"].between(*age_range)]
+    if require_sustained:
+        previous = previous_season_scores(players, scope.season, position)
+        selected = selected[selected["player_id"].map(previous).gt(BASE_SCORE)]
+    selected = selected.sort_values("score", ascending=False).reset_index(drop=True)
+    if budget_eur_m is None:
+        return Shortlist(selected, selected.iloc[:0])
+    value = selected["value_eur_m"]
+    return Shortlist(
+        selected[value <= budget_eur_m].reset_index(drop=True), selected[value.isna()].reset_index(drop=True)
+    )
 
 
 def diagnose_club(players: pd.DataFrame, scope: Scope, club: str) -> pd.DataFrame:
