@@ -27,7 +27,9 @@ from src.rating import (
     MIN_MINUTES,
     POSITION_WEIGHTS,
     add_scores,
+    agreement_summary,
     diagnose_club,
+    equal_weight_rank_agreement,
     listed_positions,
     percentile_profile,
     previous_season_scores,
@@ -438,3 +440,10 @@ def test_percentile_profile_separates_homonyms_and_other_scopes() -> None:
     clearances = profile[profile["metric"] == "clearances"].set_index("stint")["percentile"]
     assert clearances["Danilo (Clube B)"] == 100
     assert clearances["Danilo (Clube A)"] < 50
+
+
+def test_rank_agreement_is_reported_per_scope_and_summarized() -> None:
+    players = add_scores(pd.concat([_players(), _players(league="La_Liga")], ignore_index=True))
+    agreement = equal_weight_rank_agreement(players)
+    assert set(agreement) == {"Premier_League/2024-2025", "La_Liga/2024-2025"}
+    assert agreement_summary(agreement)["CB"]["median"] == pytest.approx(agreement["La_Liga/2024-2025"]["CB"])

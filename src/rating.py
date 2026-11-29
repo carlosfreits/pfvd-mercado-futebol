@@ -231,17 +231,28 @@ def add_scores(players: pd.DataFrame) -> pd.DataFrame:
     return long.assign(score=pd.concat(scores).reindex(long.index))
 
 
-def equal_weight_rank_agreement(players: pd.DataFrame) -> dict[str, float]:
-    """Correlação de postos, por posição, entre a nota e a mesma nota sem os pesos.
+def equal_weight_rank_agreement(players: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """Correlação de postos entre a nota e a mesma nota sem os pesos, por liga-temporada e posição.
 
-    Mede quanto o ordenamento depende dos pesos escolhidos pelo projeto de origem.
+    Mede quanto o ordenamento depende dos pesos escolhidos pelo projeto de origem. O
+    resultado vem como `{"Premier_League/2024-2025": {"FB": 0.93, ...}, ...}`.
     """
-    agreement = {}
-    for position, group in players.groupby("position_group"):
+    agreement: dict[str, dict[str, float]] = {}
+    for (league, season, position), group in players.groupby([*SCOPE_COLUMNS, "position_group"]):
         weights = {metric: float(np.sign(weight)) for metric, weight in POSITION_WEIGHTS[position].items()}
         unweighted = _position_scores(group, weights)
-        agreement[str(position)] = round(float(group["score"].rank().corr(unweighted.rank())), 2)
+        rho = round(float(group["score"].rank().corr(unweighted.rank())), 2)
+        agreement.setdefault(f"{league}/{season}", {})[str(position)] = rho
     return agreement
+
+
+def agreement_summary(agreement: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+    """Resume a concordância de cada posição entre as ligas-temporadas: menor valor e mediana."""
+    by_position = pd.DataFrame(agreement).T
+    return {
+        str(position): {"min": round(float(values.min()), 2), "median": round(float(values.median()), 2)}
+        for position, values in by_position.items()
+    }
 
 
 def percentile_profile(players: pd.DataFrame, scope: Scope, position: str, stints: list[str]) -> pd.DataFrame:

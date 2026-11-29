@@ -124,7 +124,7 @@ A preencher durante a implementação, com os valores gerados pelo código e nã
 
 - Taxa de junção FBref ↔ Transfermarkt, total e por liga-temporada
 - Precisão da junção na amostra conferida à mão
-- Concordância entre a nota com pesos e sem pesos, por posição
+- Concordância (correlação de postos) entre a nota com pesos e sem pesos, nas 25 ligas-temporadas: mediana de 0,93 a 0,99 conforme a posição; o menor valor é 0,86, em volantes. O ordenamento quase não depende dos pesos escolhidos.
 - Indicações do caso Brentford na nova versão, comparadas com as da ECVD
 
 ---

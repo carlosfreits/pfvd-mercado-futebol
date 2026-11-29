@@ -17,7 +17,7 @@ import pandas as pd
 from rapidfuzz import fuzz
 from unidecode import unidecode
 
-from src.rating import POSITION_WEIGHTS, add_scores
+from src.rating import POSITION_WEIGHTS, add_scores, agreement_summary, equal_weight_rank_agreement
 from src.scope import CURRENT_SEASON, LEAGUES, SCOPE_COLUMNS, SEASONS
 
 logger = logging.getLogger(__name__)
@@ -272,6 +272,7 @@ def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
     teams = load_teams(data_dir)
     check_clubs(players, teams)
     stints = players.drop_duplicates(STINT_KEY)
+    agreement = equal_weight_rank_agreement(players)
     report: dict[str, object] = {
         "leagues": {league: LEAGUES[league] for league in LEAGUES},
         "seasons": list(SEASONS),
@@ -279,6 +280,8 @@ def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
         "players_rated": int(len(stints)),
         "player_position_rows": int(len(players)),
         "possible_minutes": possible_minutes(teams),
+        "rank_agreement_without_weights": agreement,
+        "rank_agreement_summary": agreement_summary(agreement),
         "rated_by_scope": {
             f"{league}/{season}": int(count) for (league, season), count in stints.groupby(SCOPE_COLUMNS).size().items()
         },
