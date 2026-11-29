@@ -336,6 +336,10 @@ def shortlist(
     Opcionais: exigir nota acima da média também na temporada anterior e limitar ao
     orçamento. O orçamento só vale em `CURRENT_SEASON`, a única em que o valor do
     Transfermarkt é da mesma época do desempenho.
+
+    A sustentação exclui quem não tem nota na posição na temporada anterior: quem veio
+    de fora das cinco ligas, jogou menos de 720 minutos ou está na primeira temporada
+    analisada. Quem mudou de liga é julgado pela nota na liga antiga.
     """
     if budget_eur_m is not None and scope.season != CURRENT_SEASON:
         raise ValueError(f"O orçamento só pode ser usado em {CURRENT_SEASON}: o valor de mercado é de 2025.")

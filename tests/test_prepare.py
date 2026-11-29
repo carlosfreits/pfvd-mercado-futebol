@@ -30,6 +30,7 @@ from src.rating import (
     diagnose_club,
     listed_positions,
     percentile_profile,
+    previous_season_scores,
     shortlist,
     squad_floor,
 )
@@ -385,3 +386,42 @@ def test_minimum_minutes_is_the_same_in_every_league(league: str) -> None:
     kept = set(add_scores(players)["Player"])
     assert MIN_MINUTES == 720
     assert "P0" not in kept and "P1" in kept
+
+
+def _history() -> pd.DataFrame:
+    """Candidatos em 2024-25 e o que cada um fez em 2023-24."""
+    base = {"position_group": "FB", "minutes": 1000.0, "Age": 25.0}
+    current = _scoped(
+        [
+            {**base, "player_id": "t", "Player": "Titular", "Squad": "Caso", "score": 40.0},
+            {**base, "player_id": "a", "Player": "Constante", "Squad": "X", "score": 60.0},
+            {**base, "player_id": "b", "Player": "Oscilou", "Squad": "X", "score": 62.0},
+            {**base, "player_id": "c", "Player": "Chegou", "Squad": "X", "score": 64.0},
+            {**base, "player_id": "d", "Player": "MudouDeLiga", "Squad": "X", "score": 66.0},
+        ]
+    )
+    previous = Scope("Premier_League", "2023-2024")
+    history = pd.concat(
+        [
+            _scoped([{**base, "player_id": "a", "Squad": "X", "score": 58.0}], previous),
+            _scoped([{**base, "player_id": "b", "Squad": "X", "score": 45.0}], previous),
+            _scoped([{**base, "player_id": "d", "Squad": "Z", "score": 70.0}], Scope("La_Liga", "2023-2024")),
+        ]
+    )
+    return pd.concat([current, history], ignore_index=True)
+
+
+def test_sustained_rule_needs_a_good_previous_season_in_any_league() -> None:
+    picks = shortlist(_history(), CASE_SCOPE, "Caso", "FB", require_sustained=True).picks
+    # Quem chegou de fora das cinco ligas (ou jogou menos de 720 minutos) não tem como comprovar.
+    assert sorted(picks["Player"]) == ["Constante", "MudouDeLiga"]
+
+
+def test_sustained_rule_weights_two_stints_by_minutes() -> None:
+    base = {"position_group": "FB", "season": "2023-2024", "league": "Premier_League", "player_id": "a"}
+    rows = pd.DataFrame([{**base, "score": 40.0, "minutes": 1000.0}, {**base, "score": 70.0, "minutes": 3000.0}])
+    assert previous_season_scores(rows, "2024-2025", "FB")["a"] == pytest.approx(62.5)
+
+
+def test_sustained_rule_finds_nobody_in_the_first_season() -> None:
+    assert previous_season_scores(_history(), SEASONS[0], "FB").empty
