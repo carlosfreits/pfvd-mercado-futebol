@@ -68,7 +68,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
   - [x] Ano de nascimento igual no formato inglês e ±1 ano no português (que só traz a idade)
   - [x] Nomes de uma palavra só: exigir nome idêntico e ano exato
   - [x] Usar cada registro uma única vez. Em caso de empate no melhor candidato, o jogador fica sem ligação (a liga em comum já é obrigatória)
-- [ ] Gerar `tm_links.csv` com `player_id`, `tm_id`, grau de semelhança, método e nível de confiança
+- [x] Gerar `tm_links.csv` com `player_id`, `tm_id`, grau de semelhança, método e nível de confiança
 - [ ] 🔒 Conferir à mão uma amostra de cerca de 100 junções e registrar a precisão em `mudancas-pfvd.md`
 - [ ] Registrar a cobertura no `coverage.json`: total, por liga-temporada e entre os jogadores com minutos suficientes
 

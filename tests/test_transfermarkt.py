@@ -18,6 +18,7 @@ from src.transfermarkt import (
     player_table,
     read_transfermarkt,
     tm_players,
+    with_market_values,
 )
 
 COLUMNS = ["", "Name", "ID", "Value", "Value last updated", "DOB", "Age", "Height (m)", "Nationality", "Position", "Team"]
@@ -162,3 +163,16 @@ def test_each_transfermarkt_player_goes_to_a_single_fbref_player() -> None:
     fbref = _fbref([("a", "Nico Williams", 2002, "La_Liga"), ("b", "Nico Willians", 2002, "La_Liga")])
     links = link_players(fbref, _market([(1, "Nico Williams", 2002, True, "La_Liga")]))
     assert links[["player_id", "tm_id", "confidence"]].values.tolist() == [["a", 1, CONFIDENCE_HIGH]]
+
+
+def test_with_market_values_adds_value_only_to_linked_players() -> None:
+    players = pd.DataFrame({"player_id": ["a", "a", "b"], "season": ["2023-2024", "2024-2025", "2024-2025"]})
+    market = pd.DataFrame(
+        {"tm_id": [1], "tm_name": ["A"], "value_eur_m": [12.0], "value_updated": ["2025-05-30"], "tm_club": ["X"],
+         "tm_position": ["Centre-Back"]}
+    )
+    links = pd.DataFrame({"player_id": ["a"], "tm_id": [1], "confidence": [CONFIDENCE_HIGH]})
+    joined = with_market_values(players, market, links)
+    assert joined["value_eur_m"].tolist()[:2] == [12.0, 12.0]
+    assert pd.isna(joined["value_eur_m"].iloc[2])
+    assert len(joined) == len(players)

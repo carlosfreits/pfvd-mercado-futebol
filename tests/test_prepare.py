@@ -430,3 +430,9 @@ def test_real_dataset_has_one_transfermarkt_row_per_player(dataset: Dataset) -> 
     market = dataset.tm_players
     assert market["tm_id"].is_unique
     assert market["value_eur_m"].dropna().between(0.01, 250).all()
+
+
+def test_real_dataset_links_are_one_to_one(dataset: Dataset) -> None:
+    links = dataset.tm_links
+    assert links["player_id"].is_unique and links["tm_id"].is_unique
+    assert set(links["tm_id"]) <= set(dataset.tm_players["tm_id"])

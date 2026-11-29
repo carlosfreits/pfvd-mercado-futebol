@@ -61,7 +61,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 
 | Status | Antes (ECVD) | Depois (PFVD) |
 |---|---|---|
-| 🚧 | Três arquivos fixos em `data/raw/` | Pastas `data/FbRef/`, `data/FbRef_squads/` e `data/Transfermarkt/`, com liga e temporada |
+| ✅ | Três arquivos fixos em `data/raw/` | Pastas `data/FbRef/`, `data/FbRef_squads/` e `data/Transfermarkt/`, com liga e temporada |
 | ✅ | Só a Premier League 2024-25 | 5 ligas × 5 temporadas |
 | ✅ | O jogador é identificado pelo nome | `player_id` extraído de `player_link` |
 | ✅ | Não usa os dados de times | `teams.csv` com tabela, posse, xG e xGA |
@@ -70,7 +70,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | ✅ | `build_dataset` devolve jogadores e relatório | Devolve `Dataset(players, teams, report)`, e `main` grava `players.csv`, `teams.csv` e `coverage.json` |
 | ✅ | `parse_value` só aceita `€…m` / `€…k` | Lê os dois formatos do Transfermarkt |
 | ✅ | Junção por `token_set_ratio ≥ 85` e mesmo ano de nascimento | `token_sort_ratio ≥ 90`; liga em comum (com todas as passagens do FBref); ano exato no formato inglês ou ±1 no português; nomes de uma palavra só exigem nome idêntico e ano exato; nome de duas ou mais palavras contido no outro só com ano exato (confiança média); empate no melhor candidato deixa o jogador sem ligação |
-| 📋 | O valor fica na mesma tabela dos jogadores | Tabelas separadas: `tm_players.csv` e `tm_links.csv` |
+| ✅ | O valor fica na mesma tabela dos jogadores | Tabelas separadas: `tm_players.csv` e `tm_links.csv` |
 | 📋 | Cobertura medida por clube; "mercado" só com clubes de 60% ou mais | Cobertura do Transfermarkt só informativa. O mercado inclui todos os clubes. |
 
 ### Nota e regras (`src/rating.py`)

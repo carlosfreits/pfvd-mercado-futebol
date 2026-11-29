@@ -43,6 +43,8 @@ SUBSET_SCORE = NAME_SIMILARITY_CUTOFF
 # Alta: nome idêntico e ano de nascimento exato. Média: as demais ligações aceitas.
 CONFIDENCE_HIGH = "alta"
 CONFIDENCE_MEDIUM = "média"
+# Colunas do Transfermarkt levadas para as passagens do FBref.
+MARKET_COLUMNS = ["tm_id", "tm_name", "value_eur_m", "value_updated", "tm_club", "tm_position"]
 
 
 def parse_value(raw: object, source_format: str) -> float:
@@ -209,3 +211,14 @@ def link_players(players: pd.DataFrame, market: pd.DataFrame) -> pd.DataFrame:
     links = _unique_best(_unique_best(candidates, "player_id"), "tm_id")
     exact_match = (links["name_score"] == 100) & links["birth_year_exact"]
     return links.assign(confidence=exact_match.map({True: CONFIDENCE_HIGH, False: CONFIDENCE_MEDIUM})).reset_index(drop=True)
+
+
+def with_market_values(players: pd.DataFrame, market: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
+    """Acrescenta às passagens o valor e o clube atual do Transfermarkt, quando há ligação.
+
+    O valor é o mesmo em todas as temporadas do jogador, porque é uma foto de 2025. Quem
+    não tem ligação fica com `value_eur_m` vazio, e a interface mostra "sem dado".
+    """
+    linked = links[["player_id", "tm_id", "confidence"]].merge(market[MARKET_COLUMNS], on="tm_id", how="left")
+    linked = linked.rename(columns={"confidence": "tm_confidence"})
+    return players.merge(linked, on="player_id", how="left", validate="many_to_one")
