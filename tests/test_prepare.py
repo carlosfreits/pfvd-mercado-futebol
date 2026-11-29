@@ -424,3 +424,9 @@ def test_season_history_has_one_point_per_scope_weighted_by_minutes() -> None:
     ]
     assert history["score"].tolist() == [55.0, 62.5]
     assert season_history(rows, "inexistente", "FB").empty
+
+
+def test_real_dataset_has_one_transfermarkt_row_per_player(dataset: Dataset) -> None:
+    market = dataset.tm_players
+    assert market["tm_id"].is_unique
+    assert market["value_eur_m"].dropna().between(0.01, 250).all()

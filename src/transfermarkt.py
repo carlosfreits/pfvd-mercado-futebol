@@ -34,6 +34,8 @@ UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
 NAME_NOT_FOUND = "Nome não encontrado"
 POSITION_NOT_FOUND = "Posição não encontrada"
 DATE_FORMAT = "%b %d, %Y"
+# Ano em que a idade do formato português foi registrada (coleta de 2025).
+AGE_REFERENCE_YEAR = 2025
 
 
 def parse_value(raw: object, source_format: str) -> float:
@@ -95,3 +97,30 @@ def player_table(raw: pd.DataFrame) -> pd.DataFrame:
     ).sort_values(["is_en", "has_position", "has_value", "value_updated"], ascending=False, na_position="last")
     table = best.drop_duplicates("ID").set_index("ID").assign(leagues=leagues)
     return table.drop(columns=["is_en", "has_position", "has_value", "league", "season"]).reset_index()
+
+
+def tm_players(raw: pd.DataFrame) -> pd.DataFrame:
+    """Tabela final do Transfermarkt, com nomes de coluna do projeto e o ano de nascimento.
+
+    No formato inglês o ano vem da data de nascimento (`birth_year_exact`). No português,
+    só há a idade na data da coleta, então o ano é aproximado por `AGE_REFERENCE_YEAR - idade`
+    e pode errar em um ano.
+    """
+    table = player_table(raw)
+    exact_year = pd.to_datetime(table["DOB"], format=DATE_FORMAT, errors="coerce").dt.year
+    return pd.DataFrame(
+        {
+            "tm_id": table["ID"],
+            "tm_name": table["Name"],
+            "birth_year": exact_year.fillna(AGE_REFERENCE_YEAR - table["Age"]),
+            "birth_year_exact": exact_year.notna(),
+            "value_eur_m": table["value_eur_m"],
+            "value_updated": table["value_updated"].dt.date,
+            "tm_club": table["Team"],
+            "tm_position": table["Position"],
+            "height_m": table["Height (m)"],
+            "nationality": table["Nationality"],
+            "leagues": table["leagues"],
+            "source_format": table["source_format"],
+        }
+    )

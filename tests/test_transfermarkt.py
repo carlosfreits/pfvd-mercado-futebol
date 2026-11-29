@@ -13,6 +13,7 @@ from src.transfermarkt import (
     parse_value,
     player_table,
     read_transfermarkt,
+    tm_players,
 )
 
 COLUMNS = ["", "Name", "ID", "Value", "Value last updated", "DOB", "Age", "Height (m)", "Nationality", "Position", "Team"]
@@ -84,3 +85,16 @@ def test_player_table_keeps_one_informative_row_per_id() -> None:
     assert table.loc[1, "leagues"] == "La_Liga;Premier_League"
     assert pd.isna(table.loc[3, "Position"])
     assert table.loc[3, "value_eur_m"] == pytest.approx(0.2)
+
+
+def test_tm_players_marks_exact_and_approximate_birth_years() -> None:
+    raw = _raw([
+        {"ID": 1, "Name": "Inglês", "Value": "€1.00m", "DOB": "Jun 22, 1996", "Age": 29, "source_format": FORMAT_EN,
+         "Value last updated": "May 30, 2025"},
+        {"ID": 2, "Name": "Português", "Value": "€1.00", "Age": 30, "source_format": FORMAT_PT},
+    ])
+    table = tm_players(raw).set_index("tm_id")
+    assert table.loc[1, ["birth_year", "birth_year_exact"]].tolist() == [1996, True]
+    assert table.loc[2, ["birth_year", "birth_year_exact"]].tolist() == [1995, False]
+    assert str(table.loc[1, "value_updated"]) == "2025-05-30"
+    assert pd.isna(table.loc[2, "value_updated"])

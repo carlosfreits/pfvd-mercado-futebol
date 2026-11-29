@@ -61,7 +61,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] Ler todos os arquivos de `data/Transfermarkt/` das 5 ligas e reconhecer o formato pela presença de `DOB`
 - [x] `parse_value` para os dois formatos. Inglês: `€35.00m` e `€500k`. Português: `€7.00` = 7 milhões e `€200` = 200 mil 🧪
 - [x] Remover as linhas "Nome não encontrado" e as repetições por `ID`, ficando com a linha que tem posição conhecida 🧪
-- [ ] Gerar `tm_players.csv` com uma linha por ID: nome, nascimento (data ou idade), valor, data da atualização, clube atual, posição, altura e nacionalidade
+- [x] Gerar `tm_players.csv` com uma linha por ID: nome, nascimento (data ou idade), valor, data da atualização, clube atual, posição, altura e nacionalidade
 - [ ] Junção mais rígida que a atual 🧪:
   - [ ] Trocar `token_set_ratio`, que dá 100 quando um nome contém o outro ("Marcelo Hermes" × "Marcelo"), por uma comparação que não aceite isso
   - [ ] Exigir que o jogador apareça na mesma liga nas duas fontes

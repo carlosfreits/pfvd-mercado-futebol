@@ -15,6 +15,7 @@ import pandas as pd
 
 from src.rating import POSITION_WEIGHTS, add_scores, agreement_summary, equal_weight_rank_agreement
 from src.scope import CURRENT_SEASON, LEAGUES, SCOPE_COLUMNS, SEASONS
+from src.transfermarkt import read_transfermarkt, tm_players
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,7 @@ TEAM_COLUMNS = {
 MINUTES_PER_GAME = 90
 # Uma passagem é um jogador em um clube numa liga-temporada; quem troca de clube no meio da temporada tem duas.
 STINT_KEY = [*SCOPE_COLUMNS, "player_id", "Squad"]
+TABLE_FILES = ("players", "teams", "tm_players")
 
 
 def _to_number(column: pd.Series) -> pd.Series:
@@ -164,17 +166,23 @@ def _year_text(born: float) -> str:
 
 
 class Dataset(NamedTuple):
-    """Tudo o que o pipeline gera: passagens com nota, classificação dos times e relatório."""
+    """Tudo o que o pipeline gera, um arquivo por tabela em `data/processed/`.
+
+    `players` tem as passagens com nota; `teams`, a classificação; `tm_players`, o
+    Transfermarkt com uma linha por jogador; `report`, os números de cobertura.
+    """
 
     players: pd.DataFrame
     teams: pd.DataFrame
+    tm_players: pd.DataFrame
     report: dict[str, object]
 
 
 def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
-    """Executa o pipeline e devolve jogadores, times e o relatório de cobertura."""
+    """Executa o pipeline e devolve todas as tabelas e o relatório de cobertura."""
     players = add_stint_labels(add_scores(load_fbref(data_dir)))
     teams = load_teams(data_dir)
+    market = tm_players(read_transfermarkt(data_dir))
     check_clubs(players, teams)
     stints = players.drop_duplicates(STINT_KEY)
     agreement = equal_weight_rank_agreement(players)
@@ -191,7 +199,7 @@ def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
             f"{league}/{season}": int(count) for (league, season), count in stints.groupby(SCOPE_COLUMNS).size().items()
         },
     }
-    return Dataset(players, teams, report)
+    return Dataset(players, teams, market, report)
 
 
 def load_processed(processed_dir: Path = PROCESSED_DIR) -> Dataset:
@@ -199,6 +207,7 @@ def load_processed(processed_dir: Path = PROCESSED_DIR) -> Dataset:
     return Dataset(
         players=pd.read_csv(processed_dir / "players.csv", low_memory=False),
         teams=pd.read_csv(processed_dir / "teams.csv"),
+        tm_players=pd.read_csv(processed_dir / "tm_players.csv"),
         report=json.loads((processed_dir / "coverage.json").read_text(encoding="utf-8")),
     )
 
@@ -206,12 +215,13 @@ def load_processed(processed_dir: Path = PROCESSED_DIR) -> Dataset:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    players, teams, report = build_dataset()
-    players.to_csv(PROCESSED_DIR / "players.csv", index=False)
-    teams.to_csv(PROCESSED_DIR / "teams.csv", index=False)
+    dataset = build_dataset()
+    for name in TABLE_FILES:
+        getattr(dataset, name).to_csv(PROCESSED_DIR / f"{name}.csv", index=False)
     (PROCESSED_DIR / "coverage.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(dataset.report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    report = dataset.report
     logger.info("%s passagens avaliadas em %s linhas por posição.", report["players_rated"], report["player_position_rows"])
 
 
