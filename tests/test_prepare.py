@@ -345,3 +345,13 @@ def test_real_dataset_has_one_row_per_stint_and_position(dataset: Dataset) -> No
     assert not players.duplicated(["league", "season", "player_id", "Squad", "position_group"]).any()
     stints = players.drop_duplicates(["league", "season", "player_id", "Squad"])
     assert not stints.duplicated(["league", "season", "stint"]).any()
+
+
+@pytest.mark.parametrize("league", ["Premier_League", "Bundesliga"])
+def test_minimum_minutes_is_the_same_in_every_league(league: str) -> None:
+    players = _players(league=league)
+    players.loc[0, "minutes"] = 719.0
+    players.loc[1, "minutes"] = 720.0
+    kept = set(add_scores(players)["Player"])
+    assert MIN_MINUTES == 720
+    assert "P0" not in kept and "P1" in kept
