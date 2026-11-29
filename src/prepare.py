@@ -49,6 +49,9 @@ NAME_SCORE_CUTOFF = 85.0
 MIN_CLUB_COVERAGE = 0.6
 IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes", "player_link"]
 PLAYER_ID_PATTERN = r"/players/([0-9a-f]{8})/"
+# Salário semanal estimado, do perfil atual do jogador. Só é mostrado em 2024-25.
+EXTRA_COLUMNS = ["wages_euros_weekly"]
+METRIC_COLUMNS = sorted({metric for weights in POSITION_WEIGHTS.values() for metric in weights})
 SCOPE_COLUMNS = ["league", "season"]
 MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
 VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
@@ -90,6 +93,7 @@ def normalize_name(name: object) -> str:
 
 
 def _to_number(column: pd.Series) -> pd.Series:
+    """Converte textos como `2,508` (vírgula de milhar do FBref) em número."""
     return pd.to_numeric(column.astype(str).str.replace(",", "", regex=False), errors="coerce")
 
 
@@ -108,9 +112,8 @@ def _read_fbref_season(data_dir: Path, league: str, season: str) -> pd.DataFrame
     outfield = pd.read_csv(folder / "jogadores.csv", low_memory=False)
     keepers = pd.read_csv(folder / "goleiros.csv", low_memory=False)
     keepers = keepers.assign(minutes=keepers["gk_minutes"])
-    metrics = sorted({metric for weights in POSITION_WEIGHTS.values() for metric in weights})
-    combined = pd.concat([outfield, keepers], ignore_index=True, sort=False)[IDENTITY_COLUMNS + metrics]
-    return combined.assign(league=league, season=season)
+    combined = pd.concat([outfield, keepers], ignore_index=True, sort=False)
+    return combined[IDENTITY_COLUMNS + EXTRA_COLUMNS + METRIC_COLUMNS].assign(league=league, season=season)
 
 
 def load_fbref(
@@ -123,11 +126,11 @@ def load_fbref(
         [_read_fbref_season(data_dir, league, season) for league in leagues for season in seasons],
         ignore_index=True,
     )
+    numbers = {column: _to_number(combined[column]) for column in ["Born", "Age", *EXTRA_COLUMNS, *METRIC_COLUMNS]}
     return combined.assign(
+        **numbers,
         player_id=player_ids(combined["player_link"]),
         minutes=_to_number(combined["minutes"]).fillna(0.0),
-        Born=_to_number(combined["Born"]),
-        Age=_to_number(combined["Age"]),
     )
 
 

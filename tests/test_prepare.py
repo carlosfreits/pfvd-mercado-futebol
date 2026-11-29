@@ -1,6 +1,7 @@
 """Testes do pipeline de dados e da nota."""
 
 import math
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -12,8 +13,10 @@ from src.prepare import (
     DATA_DIR,
     FBREF_PLAYERS_SUBDIR,
     LEAGUES,
+    METRIC_COLUMNS,
     SEASONS,
     build_dataset,
+    load_fbref,
     match_players,
     normalize_name,
     parse_value,
@@ -60,6 +63,41 @@ def test_player_ids_come_from_the_fbref_link() -> None:
     links = pd.Series(["https://fbref.com/en/players/7a2e46a8/Alisson", "sem link"])
     assert player_ids(links).tolist()[0] == "7a2e46a8"
     assert pd.isna(player_ids(links).iloc[1])
+
+
+def _write_fbref_season(root: Path, league: str, season: str) -> None:
+    """Grava uma liga-temporada mínima no formato do FBref: um jogador de linha e um goleiro."""
+    folder = root / FBREF_PLAYERS_SUBDIR / f"{league}_{season}"
+    folder.mkdir(parents=True)
+    base = {
+        "Nation": "engENG",
+        "Squad": "Clube",
+        "Age": "25",
+        "Born": "1999",
+        "wages_euros_weekly": "1000.0",
+        **{metric: "1" for metric in METRIC_COLUMNS},
+    }
+    pd.DataFrame(
+        [{**base, "Player": "Linha", "Pos": "DF", "position": "DF (CB)", "minutes": "2,508", "progressive_passes": "1,204",
+          "player_link": "https://fbref.com/en/players/aaaaaaaa/Linha"}]
+    ).to_csv(folder / "jogadores.csv", index=False)
+    pd.DataFrame(
+        [{**base, "Player": "Goleiro", "Pos": "GK", "position": "GK", "gk_minutes": "900",
+          "player_link": "https://fbref.com/en/players/bbbbbbbb/Goleiro"}]
+    ).to_csv(folder / "goleiros.csv", index=False)
+
+
+def test_load_fbref_reads_every_scope_and_converts_numbers(tmp_path: Path) -> None:
+    for season in ("2023-2024", "2024-2025"):
+        _write_fbref_season(tmp_path, "Premier_League", season)
+    loaded = load_fbref(tmp_path, leagues=["Premier_League"], seasons=["2023-2024", "2024-2025"])
+    assert len(loaded) == 4
+    assert set(loaded["season"]) == {"2023-2024", "2024-2025"}
+    linha = loaded[loaded["Player"] == "Linha"].iloc[0]
+    assert linha["minutes"] == 2508.0
+    assert linha["progressive_passes"] == 1204.0
+    assert linha["player_id"] == "aaaaaaaa"
+    assert loaded.loc[loaded["Player"] == "Goleiro", "minutes"].iloc[0] == 900.0
 
 
 def test_normalize_name_removes_accents_and_punctuation() -> None:
