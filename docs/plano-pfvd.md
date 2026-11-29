@@ -47,7 +47,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] Manter o mínimo de 720 minutos em todas as ligas 🧪
 - [x] Usar a posição detalhada (`position`, que vem do perfil atual) só quando ela bate com a `Pos` da temporada. Caso contrário, usar a posição geral. 🧪
 - [x] Remover `PriceModel`, `fit_price_model` e `add_expected_price`
-- [ ] Fazer `squad_floor`, `diagnose_club` e `shortlist` receberem liga e temporada
+- [x] Fazer `squad_floor`, `diagnose_club` e `shortlist` receberem liga e temporada (um `Scope`)
 - [ ] Nova `shortlist`: nota acima da média do elenco, minutos mínimos e faixa de idade, com dois parâmetros opcionais 🧪
   - [ ] `require_sustained` (desligado por padrão): exige nota acima da média também na temporada anterior
   - [ ] `budget_eur_m` (desligado por padrão, aceito só em 2024-25): exclui quem tem valor acima do orçamento e devolve à parte quem não tem valor, sem descartar ninguém em silêncio

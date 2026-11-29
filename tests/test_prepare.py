@@ -31,10 +31,13 @@ from src.prepare import (
 from src.rating import (
     MIN_MINUTES,
     POSITION_WEIGHTS,
+    Scope,
     add_scores,
+    diagnose_club,
     listed_positions,
     percentile_profile,
     shortlist,
+    squad_floor,
 )
 
 
@@ -220,17 +223,45 @@ def test_score_uses_per_90_rates_not_totals() -> None:
     pd.testing.assert_series_equal(add_scores(players)["score"], add_scores(doubled)["score"])
 
 
+CASE_SCOPE = Scope("Premier_League", "2024-2025")
+OTHER_SCOPE = Scope("La_Liga", "2024-2025")
+
+
+def _scoped(rows: list[dict[str, object]], scope: Scope = CASE_SCOPE) -> pd.DataFrame:
+    return pd.DataFrame(rows).assign(league=scope.league, season=scope.season)
+
+
 def test_shortlist_applies_every_decision_rule() -> None:
     base = {"position_group": "FB", "minutes": 1000.0}
-    players = pd.DataFrame(
+    players = pd.concat(
         [
-            {**base, "Player": "Titular", "Squad": "Caso", "score": 40.0, "value_eur_m": 5.0},
-            {**base, "Player": "Indicado", "Squad": "X", "score": 60.0, "value_eur_m": 10.0},
-            {**base, "Player": "Caro", "Squad": "X", "score": 70.0, "value_eur_m": 50.0},
-            {**base, "Player": "Pior", "Squad": "X", "score": 30.0, "value_eur_m": 5.0},
-        ]
+            _scoped(
+                [
+                    {**base, "Player": "Titular", "Squad": "Caso", "score": 40.0, "value_eur_m": 5.0},
+                    {**base, "Player": "Indicado", "Squad": "X", "score": 60.0, "value_eur_m": 10.0},
+                    {**base, "Player": "Caro", "Squad": "X", "score": 70.0, "value_eur_m": 50.0},
+                    {**base, "Player": "Pior", "Squad": "X", "score": 30.0, "value_eur_m": 5.0},
+                ]
+            ),
+            _scoped([{**base, "Player": "OutraLiga", "Squad": "Z", "score": 90.0, "value_eur_m": 5.0}], OTHER_SCOPE),
+        ],
+        ignore_index=True,
     )
-    assert shortlist(players, "Caso", "FB", budget_eur_m=20.0)["Player"].tolist() == ["Indicado"]
+    assert shortlist(players, CASE_SCOPE, "Caso", "FB", budget_eur_m=20.0)["Player"].tolist() == ["Indicado"]
+
+
+def test_diagnosis_and_squad_floor_only_use_the_chosen_scope() -> None:
+    base = {"position_group": "FB", "minutes": 1000.0}
+    players = pd.concat(
+        [
+            _scoped([{**base, "Squad": "Caso", "score": 40.0}, {**base, "Squad": "X", "score": 60.0}]),
+            _scoped([{**base, "Squad": "Caso", "score": 90.0}], Scope("Premier_League", "2023-2024")),
+        ],
+        ignore_index=True,
+    )
+    assert squad_floor(players, CASE_SCOPE, "Caso", "FB") == 40.0
+    diagnosis = diagnose_club(players, CASE_SCOPE, "Caso").iloc[0]
+    assert (diagnosis["club_score"], diagnosis["league_median"], diagnosis["club_players"]) == (40.0, 50.0, 1)
 
 
 def test_percentile_profile_rewards_low_values_on_negative_metrics() -> None:

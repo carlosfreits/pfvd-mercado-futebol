@@ -16,6 +16,8 @@ deliberadas em relação ao original:
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import numpy as np
 import pandas as pd
 
@@ -158,6 +160,18 @@ METRIC_LABELS = {
 }
 
 
+class Scope(NamedTuple):
+    """Uma liga numa temporada, como `Scope("Premier_League", "2024-2025")`."""
+
+    league: str
+    season: str
+
+
+def in_scope(players: pd.DataFrame, scope: Scope) -> pd.DataFrame:
+    """Recorta a base para uma liga-temporada, onde a nota tem a mesma escala."""
+    return players[(players["league"] == scope.league) & (players["season"] == scope.season)]
+
+
 def listed_positions(general: object, detailed: object) -> list[str]:
     """Retorna as posições detalhadas compatíveis com a posição geral da temporada.
 
@@ -288,16 +302,18 @@ def lowest_player_metrics(profile: pd.DataFrame, player: str) -> pd.DataFrame:
     return rows.sort_values(["percentile", "weight"], ascending=[True, False]).reset_index(drop=True)
 
 
-def squad_floor(players: pd.DataFrame, club: str, position: str) -> float:
+def squad_floor(players: pd.DataFrame, scope: Scope, club: str, position: str) -> float:
     """Nota média do elenco na posição, ponderada por minutos; é a nota que um reforço precisa superar."""
-    squad = players[(players["position_group"] == position) & (players["Squad"] == club)]
+    scoped = in_scope(players, scope)
+    squad = scoped[(scoped["position_group"] == position) & (scoped["Squad"] == club)]
     return float(np.average(squad["score"], weights=squad["minutes"])) if len(squad) else 0.0
 
 
-def shortlist(players: pd.DataFrame, club: str, position: str, budget_eur_m: float) -> pd.DataFrame:
-    """Lista reforços: melhores que o elenco e dentro do orçamento."""
-    group = players[players["position_group"] == position]
-    floor = squad_floor(players, club, position)
+def shortlist(players: pd.DataFrame, scope: Scope, club: str, position: str, budget_eur_m: float) -> pd.DataFrame:
+    """Lista reforços da mesma liga-temporada: melhores que o elenco e dentro do orçamento."""
+    scoped = in_scope(players, scope)
+    group = scoped[scoped["position_group"] == position]
+    floor = squad_floor(players, scope, club, position)
     selected = group[
         (group["Squad"] != club)
         & (group["value_eur_m"] <= budget_eur_m)
@@ -306,10 +322,10 @@ def shortlist(players: pd.DataFrame, club: str, position: str, budget_eur_m: flo
     return selected.sort_values("score", ascending=False).reset_index(drop=True)
 
 
-def diagnose_club(players: pd.DataFrame, club: str) -> pd.DataFrame:
-    """Compara, por posição, a nota média do clube (ponderada por minutos) com a liga."""
+def diagnose_club(players: pd.DataFrame, scope: Scope, club: str) -> pd.DataFrame:
+    """Compara, por posição, a nota média do clube (ponderada por minutos) com a liga-temporada."""
     rows = []
-    for position, group in players.groupby("position_group"):
+    for position, group in in_scope(players, scope).groupby("position_group"):
         squad = group[group["Squad"] == club]
         if squad.empty:
             continue
