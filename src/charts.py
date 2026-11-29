@@ -95,9 +95,15 @@ NIGHT_THEME = ChartTheme(
     above="#338ced",
 )
 
-VALUE_TICKS = [1, 2, 5, 10, 20, 50, 100, 200]
 JITTER_SEED = 7
 JITTER_WIDTH = 0.22
+AGE_JITTER = 0.25
+AGE_TICK_STEP = 2
+PICK_LABELS = 5
+# Espaço que um nome ocupa à direita do ponto, em anos e em pontos de nota.
+LABEL_SPAN_YEARS = 2.5
+LABEL_HEIGHT_POINTS = 4.0
+MARKET_HEIGHT = 600
 FIGURE_WIDTH = 960
 MARGIN_TOP = 120
 MARGIN_BOTTOM = 130
@@ -344,82 +350,91 @@ def diagnosis_history_chart(
     return figure.update_layout(margin={"b": HEATMAP_MARGIN_BOTTOM})
 
 
+def _value_text(values: pd.Series) -> pd.Series:
+    """Valor de mercado para o hover, ou o aviso de que não há dado no Transfermarkt."""
+    return values.map(lambda value: "sem valor no Transfermarkt" if pd.isna(value) else f"€{_decimal(value)} mi")
+
+
+def _market_hover(frame: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    value = frame["value_eur_m"] if "value_eur_m" in frame else pd.Series(np.nan, index=frame.index)
+    data = frame[["stint", "Squad", "Age", "minutes"]].assign(value=_value_text(value))
+    template = (
+        "%{customdata[0]} (%{customdata[1]})<br>%{customdata[2]:.0f} anos, %{customdata[3]:.0f} min"
+        "<br>Nota %{y:.1f}<br>Valor: %{customdata[4]}<extra></extra>"
+    )
+    return data, template
+
+
+def _label_sides(ages: np.ndarray, scores: np.ndarray) -> list[str]:
+    """Põe o nome à direita do ponto, ou à esquerda quando outro ponto ocupa o espaço à direita."""
+    sides = []
+    for age, score in zip(ages, scores, strict=True):
+        blocked = ((ages > age) & (ages - age < LABEL_SPAN_YEARS) & (np.abs(scores - score) < LABEL_HEIGHT_POINTS)).any()
+        sides.append("middle left" if blocked else "middle right")
+    return sides
+
+
+def _jittered_age(frame: pd.DataFrame) -> np.ndarray:
+    """Idade com deslocamento pequeno e fixo, para pontos da mesma idade não se sobreporem."""
+    rng = np.random.default_rng(JITTER_SEED)
+    return frame["Age"].to_numpy(dtype=float) + rng.uniform(-AGE_JITTER, AGE_JITTER, len(frame))
+
+
 def market_chart(
     players: pd.DataFrame,
+    scope: Scope,
     picks: pd.DataFrame,
     club: str,
     position: str,
-    budget_eur_m: float,
+    age_range: tuple[float, float] | None = None,
     theme: ChartTheme = ARTICLE_THEME,
 ) -> go.Figure:
-    """Cruza preço e desempenho no mercado coberto e mostra as três regras de indicação.
+    """Nota × idade dos jogadores da posição na liga-temporada, com as regras de indicação.
 
-    A linha vertical é o orçamento, a horizontal é a nota média do elenco e o traço de cada
-    indicado vai do preço atual até o preço esperado pelo modelo.
+    A idade existe para todos os jogadores e pesa no custo e na revenda; o valor de
+    mercado, que só existe para parte deles, fica no hover. A linha azul é a nota média
+    do elenco (quem está acima dela supera o elenco) e a faixa sombreada, a idade buscada.
     """
-    group = players[players["position_group"] == position]
-    market = group[group["in_market"] & (group["Squad"] != club)]
-    others = market[~market["Player"].isin(picks["Player"])]
-    squad = group[(group["Squad"] == club) & group["value_eur_m"].notna()]
-    floor = squad_floor(players, club, position)
-    hover = "%{customdata[0]} (%{customdata[1]}), %{customdata[2]:.0f} anos<br>Nota %{y:.1f}<br>€%{x:.1f} mi; esperado €%{customdata[3]:.1f} mi<extra></extra>"
-    columns = ["Player", "Squad", "Age", "expected_value_eur_m"]
+    scoped = in_scope(players, scope)
+    group = scoped[scoped["position_group"] == position]
+    squad = group[group["Squad"] == club]
+    others = group[(group["Squad"] != club) & ~group["stint"].isin(picks["stint"])]
+    floor = squad_floor(players, scope, club, position)
 
     figure = go.Figure()
-    figure.add_scatter(
-        x=others["value_eur_m"],
-        y=others["score"],
-        mode="markers",
-        name="Outros jogadores do mercado",
-        marker={"color": theme.context, "size": 10, "opacity": 0.85},
-        customdata=others[columns],
-        hovertemplate=hover,
-    )
-    figure.add_scatter(
-        x=squad["value_eur_m"],
-        y=squad["score"],
-        mode="markers",
-        name=f"Elenco do {club} (com valor)",
-        marker={"symbol": "diamond", "color": theme.club, "size": 14, "line": {"width": 2, "color": theme.surface}},
-        customdata=squad[columns],
-        hovertemplate=hover,
-    )
-    if not picks.empty:
-        gaps_x = [value for actual, expected in zip(picks["value_eur_m"], picks["expected_value_eur_m"]) for value in (actual, expected, None)]
-        gaps_y = [value for score in picks["score"] for value in (score, score, None)]
-        figure.add_scatter(
-            x=gaps_x, y=gaps_y, mode="lines", line={"color": theme.pick, "width": 2}, hoverinfo="skip", showlegend=False
+    if age_range is not None:
+        # As idades são inteiras: a faixa vai meio ano além de cada ponta, para cobrir o deslocamento dos pontos.
+        figure.add_vrect(
+            x0=age_range[0] - 0.5, x1=age_range[1] + 0.5, fillcolor=theme.grid, opacity=0.5, line_width=0, layer="below"
         )
+    for frame, name, marker in (
+        (others, "Outros jogadores da posição", {"color": theme.context, "size": 9, "opacity": 0.8}),
+        (squad, f"Elenco do {club}", {"symbol": "diamond", "color": theme.club, "size": 14}),
+    ):
+        data, template = _market_hover(frame)
         figure.add_scatter(
-            x=picks["expected_value_eur_m"],
-            y=picks["score"],
+            x=_jittered_age(frame),
+            y=frame["score"],
             mode="markers",
-            name="Preço esperado do indicado",
-            marker={"symbol": "circle-open", "color": theme.pick, "size": 13, "line": {"width": 2}},
-            customdata=picks[["Player", "expected_value_eur_m"]],
-            hovertemplate="%{customdata[0]}<br>Preço esperado: €%{customdata[1]:.1f} mi<extra></extra>",
+            name=name,
+            marker={**marker, "line": {"width": 2, "color": theme.surface}},
+            customdata=data,
+            hovertemplate=template,
         )
+    data, template = _market_hover(picks)
+    labelled = set(picks.nlargest(PICK_LABELS, "score")["stint"])
+    ages = _jittered_age(picks)
     figure.add_scatter(
-        x=picks["value_eur_m"],
+        x=ages,
         y=picks["score"],
         mode="markers+text",
         name="Indicados pelas regras",
-        text=picks["Player"],
-        textposition=["top center" if index % 2 == 0 else "bottom center" for index in range(len(picks))],
-        textfont={"color": theme.ink, "size": BASE_FONT_SIZE},
-        marker={"color": theme.pick, "size": 15, "line": {"width": 2, "color": theme.surface}},
-        customdata=picks[columns],
-        hovertemplate=hover,
-    )
-    figure.add_vline(x=budget_eur_m, line={"color": theme.median, "width": 1})
-    figure.add_annotation(
-        x=np.log10(budget_eur_m),
-        y=1,
-        yref="paper",
-        yanchor="bottom",
-        showarrow=False,
-        text=f"Orçamento: €{budget_eur_m:.0f} mi",
-        font={"color": theme.secondary_ink, "size": BASE_FONT_SIZE},
+        text=[stint if stint in labelled else "" for stint in picks["stint"]],
+        textposition=_label_sides(ages, picks["score"].to_numpy(dtype=float)),
+        textfont={"color": theme.ink, "size": SMALL_FONT_SIZE},
+        marker={"color": theme.pick, "size": 14, "line": {"width": 2, "color": theme.surface}},
+        customdata=data,
+        hovertemplate=template,
     )
     figure.add_hline(y=floor, line={"color": theme.club, "width": 1})
     figure.add_annotation(
@@ -432,26 +447,21 @@ def market_chart(
         text=f"Média do elenco: {_decimal(floor)}",
         font={"color": theme.secondary_ink, "size": SMALL_FONT_SIZE},
     )
-    figure.update_xaxes(
-        title="Valor de mercado (€ milhões, escala logarítmica)",
-        type="log",
-        tickvals=VALUE_TICKS,
-        ticktext=[str(tick) for tick in VALUE_TICKS],
-    )
-    figure.update_yaxes(title="Nota de desempenho", range=[0, 105])
+    figure.update_xaxes(title="Idade (anos)", dtick=AGE_TICK_STEP)
+    figure.update_yaxes(title="Nota de desempenho (50 = média da posição)", range=[0, 105])
+
     label = POSITION_LABELS[position].lower()
     count = len(picks)
-    noun = "opção" if count == 1 else "opções"
-    headline = f"{count} {noun} para {label}: nota acima do elenco e preço abaixo do esperado"
+    rules = "nota acima do elenco" + (f" e {age_range[0]:.0f} a {age_range[1]:.0f} anos" if age_range else "")
+    headline = f"{count} {'opção' if count == 1 else 'opções'} para {label}: {rules}"
     if count == 0:
-        headline = f"Nenhuma opção para {label} atende às regras com este orçamento"
-    clubs = players.loc[players["in_market"], "Squad"].nunique()
+        headline = f"Nenhuma opção para {label} atende às regras"
     return _apply_layout(
         figure,
         headline,
-        f"Mercado limitado aos {clubs} clubes com dados de valor. O traço vai do preço atual ao preço esperado "
-        "<br>pelo modelo (nota, idade e posição).",
-        height=560,
+        f"{scope_label(*scope)}, jogadores com {MIN_MINUTES} minutos ou mais. Os {PICK_LABELS} indicados de maior nota "
+        "têm o nome no gráfico; <br>os demais aparecem ao passar o cursor, com o valor de mercado quando existe.",
+        height=MARKET_HEIGHT,
         theme=theme,
     )
 

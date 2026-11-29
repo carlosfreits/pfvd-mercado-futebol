@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from src.charts import (
+    AGE_JITTER,
     ARTICLE_THEME,
     MISSING_CELL,
     NIGHT_THEME,
@@ -14,8 +15,17 @@ from src.charts import (
     _rgb,
     diagnosis_chart,
     diagnosis_history_chart,
+    market_chart,
 )
-from src.rating import MIN_MINUTES, POSITION_WEIGHTS, add_scores, diagnose_club, diagnosis_history
+from src.rating import (
+    MIN_MINUTES,
+    POSITION_WEIGHTS,
+    add_scores,
+    diagnose_club,
+    diagnosis_history,
+    shortlist,
+    squad_floor,
+)
 from src.scope import SEASONS, Scope
 
 CASE = Scope("Premier_League", "2024-2025")
@@ -82,3 +92,15 @@ def test_cell_numbers_keep_readable_contrast(value: float) -> None:
     for theme in (NIGHT_THEME, ARTICLE_THEME):
         ink = _cell_ink(value, theme)
         assert _contrast(_rgb(ink), _diverging_rgb(value, theme)) >= 4.5
+
+
+def test_market_chart_plots_score_by_age_with_the_squad_floor(players: pd.DataFrame) -> None:
+    picks = shortlist(players, CASE, CLUB, "FB").picks
+    figure = market_chart(players, CASE, picks, CLUB, "FB", age_range=(20.0, 28.0), theme=NIGHT_THEME)
+    floor = squad_floor(players, CASE, CLUB, "FB")
+    assert any(shape.y0 == shape.y1 == floor for shape in figure.layout.shapes)
+    assert figure.layout.xaxis.title.text == "Idade (anos)"
+    assert not any("esperado" in (trace.name or "").lower() for trace in figure.data)
+    plotted = next(trace for trace in figure.data if trace.name == "Indicados pelas regras")
+    assert len(plotted.x) == len(picks)
+    assert all(abs(x - age) <= AGE_JITTER for x, age in zip(plotted.x, picks["Age"]))
