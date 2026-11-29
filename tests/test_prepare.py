@@ -5,7 +5,18 @@ import math
 import pandas as pd
 import pytest
 
-from src.prepare import RAW_DIR, build_dataset, match_players, normalize_name, parse_value
+from src.prepare import (
+    CURRENT_SEASON,
+    LEAGUES,
+    RAW_DIR,
+    SEASONS,
+    build_dataset,
+    match_players,
+    normalize_name,
+    parse_value,
+    scope_label,
+    season_label,
+)
 from src.rating import (
     MIN_MINUTES,
     POSITION_WEIGHTS,
@@ -29,6 +40,16 @@ def test_parse_value_converts_units_to_millions(raw: str, expected: float) -> No
 @pytest.mark.parametrize("raw", ["€300", "€1.50", "", None, float("nan"), "n/d"])
 def test_parse_value_rejects_missing_or_unitless_values(raw: object) -> None:
     assert math.isnan(parse_value(raw))
+
+
+def test_scope_label_uses_display_name_and_short_season() -> None:
+    assert season_label("2024-2025") == "2024-25"
+    assert scope_label("Serie_A_TIM", "2020-2021") == "Serie A 2020-21"
+
+
+def test_brasileirao_is_not_an_included_league() -> None:
+    assert "Brasileirao_A" not in LEAGUES
+    assert CURRENT_SEASON == SEASONS[-1] == "2024-2025"
 
 
 def test_normalize_name_removes_accents_and_punctuation() -> None:

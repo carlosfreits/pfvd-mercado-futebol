@@ -30,8 +30,35 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 PROCESSED_DIR = ROOT / "data" / "processed"
 
+# Pasta de cada liga nos dados brutos e o nome mostrado ao usuário. O Brasileirão
+# fica de fora: a temporada 2025 está pela metade e o calendário é outro.
+LEAGUES = {
+    "Premier_League": "Premier League",
+    "La_Liga": "La Liga",
+    "Bundesliga": "Bundesliga",
+    "Serie_A_TIM": "Serie A",
+    "Ligue_1": "Ligue 1",
+}
+SEASONS = ("2020-2021", "2021-2022", "2022-2023", "2023-2024", "2024-2025")
+# Única temporada em que o valor do Transfermarkt (atualizado entre maio e outubro
+# de 2025) é da mesma época do desempenho.
+CURRENT_SEASON = SEASONS[-1]
+
+CASE_LEAGUE = "Premier_League"
+CASE_SEASON = CURRENT_SEASON
 CASE_CLUB = "Brentford"
 LEAGUE_LABEL = "Premier League 2024-25"
+
+
+def season_label(season: str) -> str:
+    """Encurta `2024-2025` para `2024-25`, como nas publicações esportivas."""
+    start, end = season.split("-")
+    return f"{start}-{end[-2:]}"
+
+
+def scope_label(league: str, season: str) -> str:
+    """Nome da liga e da temporada para títulos e textos, como `Premier League 2024-25`."""
+    return f"{LEAGUES[league]} {season_label(season)}"
 NAME_SCORE_CUTOFF = 85.0
 MIN_CLUB_COVERAGE = 0.6
 IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes"]
