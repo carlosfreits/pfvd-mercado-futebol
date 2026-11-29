@@ -33,6 +33,7 @@ from src.rating import (
     listed_positions,
     percentile_profile,
     previous_season_scores,
+    season_history,
     shortlist,
     squad_floor,
 )
@@ -447,3 +448,30 @@ def test_rank_agreement_is_reported_per_scope_and_summarized() -> None:
     agreement = equal_weight_rank_agreement(players)
     assert set(agreement) == {"Premier_League/2024-2025", "La_Liga/2024-2025"}
     assert agreement_summary(agreement)["CB"]["median"] == pytest.approx(agreement["La_Liga/2024-2025"]["CB"])
+
+
+def test_season_history_has_one_point_per_scope_weighted_by_minutes() -> None:
+    base = {"player_id": "a", "position_group": "FB"}
+    rows = pd.concat(
+        [
+            _scoped(
+                [
+                    {**base, "Squad": "X", "score": 40.0, "minutes": 1000.0},
+                    {**base, "Squad": "Y", "score": 70.0, "minutes": 3000.0},
+                ]
+            ),
+            _scoped([{**base, "Squad": "Z", "score": 55.0, "minutes": 2000.0}], Scope("La_Liga", "2023-2024")),
+            _scoped(
+                [{**base, "Squad": "Z", "score": 99.0, "minutes": 2000.0, "position_group": "CB"}],
+                Scope("La_Liga", "2022-2023"),
+            ),
+        ],
+        ignore_index=True,
+    )
+    history = season_history(rows, "a", "FB")
+    assert history[["league", "season", "clubs"]].values.tolist() == [
+        ["La_Liga", "2023-2024", "Z"],
+        ["Premier_League", "2024-2025", "X, Y"],
+    ]
+    assert history["score"].tolist() == [55.0, 62.5]
+    assert season_history(rows, "inexistente", "FB").empty

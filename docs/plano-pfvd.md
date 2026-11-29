@@ -54,7 +54,7 @@ Branch: `pfvd`. Para saber o que muda em relação à versão da ECVD e por quê
 - [x] Na regra de sustentação, tratar quem não tem temporada anterior (recém-promovidos, vindos de fora das 5 ligas) e quem mudou de liga 🧪
 - [x] Usar `player_id` em `percentile_profile`, `rank_player_metrics`, `lowest_player_metrics` e afins. Hoje essas funções usam o nome. 🧪
 - [x] Calcular `equal_weight_rank_agreement` por liga-temporada e guardar o resultado no relatório
-- [ ] Nova função: nota do jogador em cada temporada, para o gráfico de evolução
+- [x] Nova função: nota do jogador em cada temporada, para o gráfico de evolução
 
 ## Etapa 3. Transfermarkt como informação complementar
 

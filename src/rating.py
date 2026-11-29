@@ -394,3 +394,24 @@ def diagnose_club(players: pd.DataFrame, scope: Scope, club: str) -> pd.DataFram
             }
         )
     return pd.DataFrame(rows).sort_values("gap").reset_index(drop=True)
+
+
+def season_history(players: pd.DataFrame, player_id: str, position: str) -> pd.DataFrame:
+    """Nota do jogador na posição em cada temporada e liga, para o gráfico de evolução.
+
+    Duas passagens na mesma liga-temporada viram um ponto, com a média ponderada por
+    minutos. Temporadas sem nota (fora das cinco ligas ou com menos de 720 minutos)
+    simplesmente não aparecem; o gráfico mostra a lacuna.
+    """
+    rows = players[(players["player_id"] == player_id) & (players["position_group"] == position)]
+    columns = [*SCOPE_COLUMNS, "clubs", "minutes", "score"]
+    if rows.empty:
+        return pd.DataFrame(columns=columns)
+    grouped = rows.assign(points=rows["score"] * rows["minutes"]).groupby(SCOPE_COLUMNS, as_index=False)
+    history = grouped.agg(
+        clubs=("Squad", lambda clubs: ", ".join(sorted(set(clubs)))),
+        minutes=("minutes", "sum"),
+        points=("points", "sum"),
+    )
+    history = history.assign(score=(history["points"] / history["minutes"]).round(1))
+    return history[columns].sort_values(["season", "league"], ignore_index=True)
