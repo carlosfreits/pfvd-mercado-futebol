@@ -61,10 +61,13 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 
 | Status | Antes (ECVD) | Depois (PFVD) |
 |---|---|---|
-| 📋 | Três arquivos fixos em `data/raw/` | Pastas `data/FbRef/`, `data/FbRef_squads/` e `data/Transfermarkt/`, com liga e temporada |
-| 📋 | Só a Premier League 2024-25 | 5 ligas × 5 temporadas |
-| 📋 | O jogador é identificado pelo nome | `player_id` extraído de `player_link` |
-| 📋 | Não usa os dados de times | `teams.csv` com tabela, posse, xG e xGA |
+| 🚧 | Três arquivos fixos em `data/raw/` | Pastas `data/FbRef/`, `data/FbRef_squads/` e `data/Transfermarkt/`, com liga e temporada |
+| ✅ | Só a Premier League 2024-25 | 5 ligas × 5 temporadas |
+| ✅ | O jogador é identificado pelo nome | `player_id` extraído de `player_link` |
+| ✅ | Não usa os dados de times | `teams.csv` com tabela, posse, xG e xGA |
+| ✅ | Sem verificação entre arquivos | O pipeline para com erro se um clube dos jogadores não estiver na classificação da mesma liga-temporada |
+| ✅ | Sem rótulo único para o jogador | Coluna `stint`: o nome, com o clube (e, se preciso, o ano de nascimento) quando o nome se repete na liga-temporada |
+| ✅ | `build_dataset` devolve jogadores e relatório | Devolve `Dataset(players, teams, report)`, e `main` grava `players.csv`, `teams.csv` e `coverage.json` |
 | 📋 | `parse_value` só aceita `€…m` / `€…k` | Lê os dois formatos do Transfermarkt |
 | 📋 | Junção por `token_set_ratio ≥ 85` e mesmo ano de nascimento | Comparação que não aceita um nome contido no outro, liga em comum, ano exato ou ±1 conforme o formato, regra mais rígida para nomes de uma palavra e nível de confiança registrado |
 | 📋 | O valor fica na mesma tabela dos jogadores | Tabelas separadas: `tm_players.csv` e `tm_links.csv` |

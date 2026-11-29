@@ -16,6 +16,7 @@ from src.prepare import (
     METRIC_COLUMNS,
     SEASONS,
     Dataset,
+    add_stint_labels,
     build_dataset,
     check_clubs,
     load_fbref,
@@ -303,3 +304,28 @@ def test_check_clubs_stops_on_a_club_missing_from_the_table() -> None:
     with pytest.raises(ValueError, match="Brentford FC"):
         check_clubs(players, teams)
     check_clubs(teams, teams)
+
+
+def test_stint_labels_are_unique_within_each_scope() -> None:
+    rows = [
+        ("Premier_League", "aaaaaaaa", "Danilo", "Clube A", 1995),
+        ("Premier_League", "bbbbbbbb", "Danilo", "Clube B", 1999),
+        ("Premier_League", "cccccccc", "Mudou", "Clube A", 2000),
+        ("Premier_League", "cccccccc", "Mudou", "Clube B", 2000),
+        ("Premier_League", "dddddddd", "Igual", "Clube A", 1990),
+        ("Premier_League", "eeeeeeee", "Igual", "Clube A", 1991),
+        ("La_Liga", "ffffffff", "Danilo", "Clube C", 1995),
+    ]
+    players = pd.DataFrame(rows, columns=["league", "player_id", "Player", "Squad", "Born"]).assign(season="2024-2025")
+    labels = add_stint_labels(players).set_index(["league", "player_id", "Squad"])["stint"]
+    assert labels[("Premier_League", "aaaaaaaa", "Clube A")] == "Danilo (Clube A)"
+    assert labels[("Premier_League", "cccccccc", "Clube B")] == "Mudou (Clube B)"
+    assert labels[("Premier_League", "eeeeeeee", "Clube A")] == "Igual (Clube A, 1991)"
+    assert labels[("La_Liga", "ffffffff", "Clube C")] == "Danilo"
+
+
+def test_real_dataset_has_one_row_per_stint_and_position(dataset: Dataset) -> None:
+    players = dataset.players
+    assert not players.duplicated(["league", "season", "player_id", "Squad", "position_group"]).any()
+    stints = players.drop_duplicates(["league", "season", "player_id", "Squad"])
+    assert not stints.duplicated(["league", "season", "stint"]).any()

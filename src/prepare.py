@@ -71,6 +71,8 @@ TEAM_COLUMNS = {
 }
 SCOPE_COLUMNS = ["league", "season"]
 MINUTES_PER_GAME = 90
+# Uma passagem é um jogador em um clube numa liga-temporada; quem troca de clube no meio da temporada tem duas.
+STINT_KEY = [*SCOPE_COLUMNS, "player_id", "Squad"]
 MATCH_COLUMNS = ["tm_id", "tm_name", "tm_club", "value_eur_m", "value_updated", "match_score"]
 VALUE_PATTERN = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
 UNIT_TO_MILLIONS = {"m": 1.0, "k": 0.001}
@@ -256,6 +258,30 @@ def club_coverage(players: pd.DataFrame) -> pd.Series:
     )
 
 
+def add_stint_labels(players: pd.DataFrame) -> pd.DataFrame:
+    """Dá a cada passagem um rótulo único dentro da liga-temporada, para seletores e gráficos.
+
+    O rótulo é o nome do jogador. Quando o nome se repete na liga-temporada, por homônimo
+    ou por duas passagens do mesmo jogador, o clube entra entre parênteses; se ainda
+    se repetir, entra também o ano de nascimento.
+    """
+    stints = players.drop_duplicates(STINT_KEY)[[*STINT_KEY, "Player", "Born"]].copy()
+    name = stints["Player"].astype(str)
+    with_club = name + " (" + stints["Squad"].astype(str) + ")"
+    with_year = name + " (" + stints["Squad"].astype(str) + ", " + stints["Born"].map(_year_text) + ")"
+    label = name.where(~_repeated(stints, name), with_club)
+    stints["stint"] = label.where(~_repeated(stints, label), with_year)
+    return players.merge(stints[[*STINT_KEY, "stint"]], on=STINT_KEY, how="left", validate="many_to_one")
+
+
+def _repeated(stints: pd.DataFrame, labels: pd.Series) -> pd.Series:
+    return stints.assign(label=labels).duplicated([*SCOPE_COLUMNS, "label"], keep=False)
+
+
+def _year_text(born: float) -> str:
+    return "?" if pd.isna(born) else f"{born:.0f}"
+
+
 class Dataset(NamedTuple):
     """Tudo o que o pipeline gera: passagens com nota, classificação dos times e relatório."""
 
@@ -266,10 +292,10 @@ class Dataset(NamedTuple):
 
 def build_dataset(data_dir: Path = DATA_DIR) -> Dataset:
     """Executa o pipeline e devolve jogadores, times e o relatório de cobertura."""
-    players = add_scores(load_fbref(data_dir))
+    players = add_stint_labels(add_scores(load_fbref(data_dir)))
     teams = load_teams(data_dir)
     check_clubs(players, teams)
-    stints = players.drop_duplicates([*SCOPE_COLUMNS, "Player", "Squad"])
+    stints = players.drop_duplicates(STINT_KEY)
     report: dict[str, object] = {
         "leagues": {league: LEAGUES[league] for league in LEAGUES},
         "seasons": list(SEASONS),
