@@ -123,7 +123,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 A preencher durante a implementação, com os valores gerados pelo código e não estimados:
 
 - Taxa de junção FBref ↔ Transfermarkt, total e por liga-temporada
-- Precisão da junção na amostra conferida à mão
+- Precisão da junção na amostra conferida à mão: **100 de 100 ligações corretas** (60 de confiança alta e 40 de média). A taxa de erro provavelmente fica abaixo de 3%. Método e amostra completa em [validacao-juncao.md](validacao-juncao.md).
 - Concordância (correlação de postos) entre a nota com pesos e sem pesos, nas 25 ligas-temporadas: mediana de 0,93 a 0,99 conforme a posição; o menor valor é 0,86, em volantes. O ordenamento quase não depende dos pesos escolhidos.
 - Indicações do caso Brentford na nova versão, comparadas com as da ECVD
 
