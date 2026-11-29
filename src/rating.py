@@ -101,6 +101,16 @@ RATE_METRICS = frozenset(
 # jogador para perto de zero, então os gráficos mostram a contagem em vez do percentil.
 RARE_EVENT_METRICS = frozenset({"cards_red", "own_goals", "errors"})
 GENERAL_POSITION_FALLBACK = {"DF": "CB", "MF": "CM", "FW": "AM"}
+# Posições gerais com que cada posição detalhada é compatível. Laterais e volantes
+# aparecem como DF ou MF, e meias-atacantes e pontas, como MF ou FW.
+DETAILED_POSITION_GROUPS = {
+    "CB": {"DF"},
+    "FB": {"DF", "MF"},
+    "DM": {"MF", "DF"},
+    "CM": {"MF"},
+    "AM": {"MF", "FW"},
+    "WM": {"MF", "FW"},
+}
 REFERENCE_AGE = 25.0
 
 POSITION_LABELS = {
@@ -164,15 +174,25 @@ class PriceModel:
 
 
 def listed_positions(general: object, detailed: object) -> list[str]:
-    """Retorna todas as posições detalhadas do jogador; sem detalhe, usa a geral."""
+    """Retorna as posições detalhadas compatíveis com a posição geral da temporada.
+
+    A posição geral (`Pos`) é de cada temporada, mas o detalhe (`position`) vem do perfil
+    atual. Um detalhe só vale se combinar com a posição geral daquela temporada; sem
+    nenhum compatível, usa-se a posição geral.
+    """
     general_text = str(general).upper()
     detailed_text = str(detailed).upper()
     if "GK" in general_text:
         return ["GK"]
+    season_groups = {part.strip() for part in general_text.replace("-", ",").split(",")}
     if "(" in detailed_text and ")" in detailed_text:
         inside = detailed_text[detailed_text.find("(") + 1 : detailed_text.find(")")]
         tokens = [part.strip() for part in inside.replace("-", ",").split(",")]
-        found = [token for token in tokens if token in POSITION_WEIGHTS]
+        found = [
+            token
+            for token in tokens
+            if token in POSITION_WEIGHTS and DETAILED_POSITION_GROUPS.get(token, set()) & season_groups
+        ]
         if found:
             return found
     first_general = general_text.replace("-", ",").split(",")[0].strip()

@@ -78,7 +78,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | Status | Antes | Depois |
 |---|---|---|
 | ✅ | Nota padronizada por posição | Nota padronizada por liga, temporada e posição |
-| 📋 | Usa a posição detalhada sempre que ela existe | Só quando bate com a `Pos` da temporada, porque o detalhe vem do perfil atual |
+| ✅ | Usa a posição detalhada sempre que ela existe | Só quando bate com a `Pos` da temporada, porque o detalhe vem do perfil atual |
 | — | Mínimo fixo de 720 minutos | Sem mudança (D10) |
 | 📋 | `PriceModel`, `fit_price_model`, `add_expected_price` | Removidos |
 | 📋 | Indicação: nota acima do elenco, cabe no orçamento e preço abaixo do esperado além do erro típico | Indicação: nota acima do elenco, minutos mínimos e faixa de idade. Opções: sustentação na temporada anterior (D9) e orçamento em 2024-25 (D11) |
@@ -133,6 +133,6 @@ A preencher durante a implementação, com os valores gerados pelo código e nã
 
 - O valor do Transfermarkt é o de 2025, e não o da época de cada temporada. Por isso o orçamento só vale para 2024-25.
 - Valor de mercado é uma estimativa, e não o preço real da transferência. O salário do FBref também é uma estimativa.
-- A posição detalhada vem do perfil atual e pode não refletir a função do jogador em temporadas antigas.
+- A posição detalhada vem do perfil atual e pode não refletir a função do jogador em temporadas antigas. O pipeline descarta o detalhe quando ele contradiz a posição geral da temporada; isso acontece, ao menos em parte, em cerca de 4% das passagens com 720 minutos ou mais.
 - A nota de ligas diferentes não é diretamente comparável.
 - Há jogadores sem correspondência no Transfermarkt, e o cartão mostra isso explicitamente.

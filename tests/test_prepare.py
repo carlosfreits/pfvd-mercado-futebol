@@ -117,6 +117,9 @@ def test_normalize_name_removes_accents_and_punctuation() -> None:
         ("MF", "MF", ["CM"]),
         ("FW", "FW", ["AM"]),
         ("GK", "GK", ["GK"]),
+        # O detalhe vem do perfil atual: quem hoje é zagueiro mas jogou de meia na temporada fica como meia.
+        ("MF", "DF (CB)", ["CM"]),
+        ("FW,MF", "DF-FW (CB-AM)", ["AM"]),
     ],
 )
 def test_listed_positions_keeps_every_detailed_position(general: str, detailed: str, expected: list[str]) -> None:
