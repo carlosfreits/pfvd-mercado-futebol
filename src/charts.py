@@ -21,11 +21,13 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from src.rating import (
+    MIN_MINUTES,
     POSITION_LABELS,
     RARE_EVENT_METRICS,
     rank_player_metrics,
     squad_floor,
 )
+from src.scope import Scope, in_scope, scope_label
 
 
 @dataclass(frozen=True)
@@ -146,15 +148,16 @@ def _apply_layout(figure: go.Figure, title: str, subtitle: str, height: int, the
 
 
 def diagnosis_chart(
-    players: pd.DataFrame, diagnosis: pd.DataFrame, club: str, theme: ChartTheme = ARTICLE_THEME
+    players: pd.DataFrame, scope: Scope, diagnosis: pd.DataFrame, club: str, theme: ChartTheme = ARTICLE_THEME
 ) -> go.Figure:
-    """Mostra cada posição do clube sobre a distribuição da liga, da pior para a melhor.
+    """Mostra cada posição do clube sobre a distribuição da liga-temporada, da pior para a melhor.
 
     A diferença para a mediana fica no rótulo de cada linha, junto da posição a que se refere.
     """
     ordered = diagnosis.sort_values("gap", ascending=False).reset_index(drop=True)
     rows = {position: index for index, position in enumerate(ordered["position_group"])}
-    subset = players[players["position_group"].isin(rows)]
+    scoped = in_scope(players, scope)
+    subset = scoped[scoped["position_group"].isin(rows)]
     is_club = subset["Squad"] == club
     jitter = np.random.default_rng(JITTER_SEED).uniform(-JITTER_WIDTH, JITTER_WIDTH, len(subset))
     subset_rows = subset["position_group"].map(rows).to_numpy() + jitter
@@ -206,7 +209,7 @@ def diagnosis_chart(
     return _apply_layout(
         figure,
         f"{worst['label']}: a posição mais fraca do {club}",
-        f"Notas na Premier League 2024-25, jogadores com 720 minutos ou mais. "
+        f"Notas na {scope_label(*scope)}, jogadores com {MIN_MINUTES} minutos ou mais. "
         f"<br>O número ao lado da posição é a diferença do {club} para a mediana.",
         height=540,
         theme=theme,

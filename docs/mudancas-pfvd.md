@@ -89,7 +89,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 
 | Status | Gráfico | Antes | Depois | Justificativa |
 |---|---|---|---|---|
-| 📋 | Diagnóstico | Pontos por posição com a mediana; subtítulo fixo na Premier League 2024-25 | Mesmo gráfico, com liga e temporada escolhidas | Posição numa escala comum é o canal mais preciso (Cleveland e McGill) |
+| ✅ | Diagnóstico | Pontos por posição com a mediana; subtítulo fixo na Premier League 2024-25 | Mesmo gráfico, com liga e temporada escolhidas | Posição numa escala comum é o canal mais preciso (Cleveland e McGill) |
 | 📋 | Diagnóstico no tempo | Não existe | Mapa de calor posição × temporada, escala divergente centrada em zero e valor escrito na célula | Mostra se a fraqueza é crônica ou pontual. A cor é menos precisa, e o número compensa. |
 | 📋 | Mercado | Nota × valor (log), com orçamento e traço até o preço esperado | Nota × idade, com média do elenco, faixa de idade e indicados destacados. O valor aparece no hover. Com o orçamento ligado, o marcador indica a situação: dentro (normal), acima (esmaecido) ou sem valor (vazado). | São duas variáveis numéricas, e a idade existe para todos e pesa no custo e na revenda. A forma repete a cor, para que quem não tem valor fique visível sem depender só da cor. |
 | 📋 | Mercado em outras ligas | Não existe | Um painel por liga, com o eixo da nota igual em todos | A nota é relativa à liga, e painéis separados evitam sugerir uma comparação direta |
