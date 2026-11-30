@@ -554,7 +554,8 @@ def other_leagues_chart(
         ]
         stars = highlights[highlights["league"] == league]
         context = group[~group["stint"].isin(stars["stint"])]
-        layers = [(context, "Outros jogadores da posição", {"color": theme.context, "size": 7, "opacity": 0.7})]
+        context_name = "Outros jogadores da posição" if budget_eur_m is None else "Outros (nota abaixo de 70 ou acima do orçamento)"
+        layers = [(context, context_name, {"color": theme.context, "size": 7, "opacity": 0.7})]
         if budget_eur_m is None:
             layers.append((stars, "Destaques (nota 70 ou mais)", {"color": theme.pick, "size": 11}))
         else:
