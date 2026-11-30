@@ -116,7 +116,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 |---|---|---|
 | ✅ | `src/export_figures.py` | Mantém o orçamento do caso (€25 mi), tira as correlações nota × valor e acrescenta as novas métricas de cobertura |
 | ✅ | `fig2_mercado.png` | Passa a ser nota × idade; entram `fig4_historico`, `fig5_outras_ligas` e `fig6_evolucao` |
-| 📋 | README | Estrutura de dados, método e limitações |
+| ✅ | README | Estrutura de dados, método e limitações |
 | 📋 | `checklist-pfvd.md` | Itens do preço esperado marcados como obsoletos |
 
 ---
