@@ -63,6 +63,10 @@ TABLE_COLUMNS = {
 }
 TABLE_DIGITS = {"Idade": 0, "Minutos": 0, "Jogadores": 0}
 PERCENTILE_DIGITS = 0
+VALUE_NOTE = (
+    "O valor de mercado é uma estimativa do Transfermarkt, e não o preço de uma transferência, "
+    "que depende de contrato, clube vendedor e negociação."
+)
 SUSTAINED_HELP = (
     "Descarta temporadas atípicas: o jogador precisa ter tido nota acima de 50 na mesma posição na temporada "
     "anterior, em qualquer das cinco ligas. Quem veio de fora delas ou jogou menos de 720 minutos fica de fora."
@@ -173,6 +177,7 @@ def show_market(players: pd.DataFrame, result: Shortlist, scenario: Scenario) ->
         st.info("Nenhum jogador atende às regras. Amplie a faixa de idade, o orçamento ou escolha outra posição.")
     else:
         st.subheader("Indicados pelas regras")
+        st.caption(VALUE_NOTE)
         player_card_grid(picks.head(PICK_CARDS), PICK_SYMBOL, "Indicado")
         if len(picks) > PICK_CARDS:
             st.caption(f"Os {PICK_CARDS} de maior nota. Os demais estão na tabela abaixo.")

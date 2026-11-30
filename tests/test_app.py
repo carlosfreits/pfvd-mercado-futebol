@@ -99,3 +99,8 @@ def test_budget_counts_the_players_without_a_known_value() -> None:
     assert not app.exception
     assert _metric_values(app)["Sem valor conhecido"] == "4"
     assert any("Antonee Robinson" in caption.value for caption in app.caption)
+
+
+def test_picks_come_with_the_market_value_warning() -> None:
+    app = _run_app()
+    assert any("não o preço de uma transferência" in caption.value for caption in app.caption)
