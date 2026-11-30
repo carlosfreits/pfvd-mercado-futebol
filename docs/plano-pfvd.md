@@ -116,8 +116,8 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 
 ## Etapa 8. Verificação final
 
-- [ ] 🔒 `uv run python -m src.prepare` roda do zero sem avisos inesperados
-- [ ] 🔒 `uv run python -m pytest` passa com os dados e sem eles
-- [ ] 🔒 Abrir o dashboard e seguir o roteiro da demonstração: Brentford → diagnóstico → mercado → decisão → jogador
-- [ ] Conferir cada número citado no README, no artigo e nos slides com o `coverage.json` e o `facts.json`
+- [x] 🔒 `uv run python -m src.prepare` roda do zero sem avisos inesperados (e gera arquivos idênticos aos anteriores)
+- [x] 🔒 `uv run python -m pytest` passa com os dados e sem eles (126 e 98 testes)
+- [ ] 🔒 Abrir o dashboard e seguir o roteiro da demonstração: Brentford → diagnóstico → mercado → decisão → jogador. O roteiro roda sem erro no `AppTest` (`tests/test_app.py`); falta a conferência visual no navegador
+- [x] Conferir cada número citado no README, no artigo e nos slides com o `coverage.json` e o `facts.json` (slides fora do repositório)
 - [ ] Revisar o código e abrir o PR de `pfvd` para `main`
