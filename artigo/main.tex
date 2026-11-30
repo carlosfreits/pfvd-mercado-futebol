@@ -43,7 +43,7 @@
 %	RESUMO
 %----------------------------------------------------------------------------------------
 \lettrineabstract{%
-Este estudo de caso apresenta um produto de visualização que ajuda um clube de futebol a decidir uma contratação com orçamento limitado, tomando o Brentford na Premier League 2024-25 como exemplo. Três gráficos respondem em sequência a três perguntas: em que posição reforçar, quem contratar e se o preço compensa. O foco está em como cada gráfico foi escolhido e ajustado às boas práticas de visualização.
+Este estudo de caso apresenta um produto de visualização que ajuda um clube de futebol das cinco grandes ligas europeias a decidir onde reforçar o elenco e quem observar, a partir do desempenho por 90 minutos. O Brentford na Premier League 2024-25 serve de exemplo. Seis gráficos respondem em sequência a quatro perguntas: em que posição reforçar, se a fraqueza é antiga, quem contratar e se o candidato é melhor que o titular. O foco está em como cada gráfico foi escolhido e ajustado às boas práticas de visualização.
 }
 
 
@@ -52,11 +52,11 @@ Este estudo de caso apresenta um produto de visualização que ajuda um clube de
 
 \section{Escopo}
 
-Um clube com dinheiro curto precisa saber onde o elenco está mais fraco, quem no mercado pode ocupar essa vaga e se o preço compensa. O produto é explicativo: conduz o leitor de uma pergunta à outra até uma decisão. Ele tem duas partes, as três figuras estáticas apresentadas aqui e um painel interativo com filtros de clube, posição e orçamento, ambos gerados com a mesma biblioteca gráfica \citep{plotly2015}.
+Um clube precisa saber onde o elenco está mais fraco, se essa fraqueza é pontual ou se repete, quem no mercado pode ocupar a vaga e se o candidato é de fato melhor que o titular. O produto é explicativo: conduz o leitor de uma pergunta à outra até uma decisão. Ele tem duas partes, as figuras estáticas apresentadas aqui e um painel interativo com filtros de liga, temporada, clube, posição, idade e orçamento, ambos gerados com a mesma biblioteca gráfica \citep{plotly2015}.
 
-Os dados vêm do FBref \citep{fbref}, com as estatísticas de desempenho, e do Transfermarkt \citep{transfermarkt}, com os valores de mercado. Foram avaliados os jogadores com pelo menos 720 minutos, e a análise de preço usa só os 10 clubes em que ao menos 60\% do elenco tem valor conhecido.
+Os dados de desempenho vêm do FBref \citep{fbref} e cobrem Premier League, La Liga, Bundesliga, Serie A e Ligue 1, de 2020-21 a 2024-25: 8.841 passagens de jogadores por clubes com pelo menos 720 minutos. O valor de mercado vem do Transfermarkt \citep{transfermarkt} e é complementar: é uma foto de 2025, conhecida para 73\% a 87\% das passagens de 2024-25, conforme a liga.
 
-% Figuras de largura dupla definidas cedo para ocuparem o topo das páginas 2 e 3
+% Figuras de largura dupla definidas cedo para ocuparem o topo das páginas
 % (no modo de duas colunas, figure* só aparece a partir da página seguinte).
 \begin{figure*}[t]
 	\centering
@@ -67,9 +67,23 @@ Os dados vêm do FBref \citep{fbref}, com as estatísticas de desempenho, e do T
 
 \begin{figure*}[t]
 	\centering
+	\includegraphics[width=0.78\linewidth]{fig4_historico.png}
+	\caption{Diagnóstico no tempo. Diferença entre a nota do Brentford e a mediana da liga, por posição e temporada; o traço marca temporada fora da liga. Fonte: autores.}
+	\label{fig:historico}
+\end{figure*}
+
+\begin{figure*}[t]
+	\centering
 	\includegraphics[width=0.78\linewidth]{fig2_mercado.png}
-	\caption{Mercado. Orçamento, média do elenco e preço esperado de cada indicado tornam visíveis as três regras de indicação. Fonte: autores.}
+	\caption{Mercado. Nota e idade dos laterais da liga. A linha azul é a média do elenco; com o orçamento de \eur{25}, o ponto esmaecido está acima dele e o vazado não tem valor conhecido. Fonte: autores.}
 	\label{fig:mercado}
+\end{figure*}
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=0.78\linewidth]{fig5_outras_ligas.png}
+	\caption{Outras ligas. Um painel por liga, com o mesmo eixo de nota; o tracejado é o corte de destaque (nota 70). Fonte: autores.}
+	\label{fig:outras}
 \end{figure*}
 
 \begin{figure*}[t]
@@ -79,25 +93,32 @@ Os dados vêm do FBref \citep{fbref}, com as estatísticas de desempenho, e do T
 	\label{fig:decisao}
 \end{figure*}
 
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=0.78\linewidth]{fig6_evolucao.png}
+	\caption{Evolução. Nota do candidato como lateral em cada temporada; o tracejado é a média da posição. Fonte: autores.}
+	\label{fig:evolucao}
+\end{figure*}
+
 \section{Desafio}
 
-Cada posição tem métricas e unidades próprias, que precisam ser comparadas sem enganar. O valor de mercado é muito assimétrico: poucos jogadores valem dezenas de milhões e a maioria vale pouco. As regras que indicam um jogador (nota acima da média do elenco, valor dentro do orçamento e preço abaixo do esperado) precisam ficar visíveis, senão a lista de indicados vira uma caixa-preta. Por fim, há poucos jogadores por posição, e os gráficos não podem sugerir mais certeza do que os dados têm.
+Cada posição tem métricas e unidades próprias, que precisam ser comparadas sem enganar. Ligas diferentes não estão na mesma escala: uma nota alta na Ligue 1 não equivale a uma nota alta na Premier League. A regra que indica um jogador (nota acima da média do elenco na posição) e os filtros escolhidos precisam ficar visíveis, senão a lista de indicados vira uma caixa-preta. O valor de mercado falta para parte dos jogadores e é de 2025, então não pode descartar ninguém em silêncio nem ser lido como o preço de temporadas antigas.
 
 \section{Projeto de visualização}
 
 O projeto segue quatro etapas:
 \begin{enumerate}
-	\item Entrada: estatísticas e valores de mercado dos jogadores da liga.
-	\item Pré-processamento: cada métrica é convertida para \emph{por 90 minutos} e padronizada dentro da posição. A nota do jogador é a soma ponderada dessas métricas, em que 50 é a média da posição. Um modelo de regressão estima o preço esperado a partir de nota, idade e posição.
+	\item Entrada: estatísticas dos jogadores e dos times por liga e temporada, e valores de mercado.
+	\item Pré-processamento: cada métrica é convertida para \emph{por 90 minutos} e padronizada dentro da mesma liga, temporada e posição. A nota é a soma ponderada dessas métricas, em que 50 é a média da posição e 20 pontos equivalem a um desvio-padrão. Os pesos mudam pouco a ordem dos jogadores: a correlação de postos com a nota sem pesos fica entre 0,86 e 0,99. O valor de mercado é ligado ao jogador por nome, ano de nascimento e liga, aceitando só correspondências sem empate; 100 ligações sorteadas foram conferidas à mão, todas corretas.
 	\item Mapeamento: o princípio é que \emph{toda regra que decide o resultado deve aparecer desenhada}.
-	\item Visualização: três gráficos encadeados e o painel interativo.
+	\item Visualização: seis gráficos encadeados e o painel interativo.
 \end{enumerate}
 
 Em todos os gráficos, o clube analisado é azul e losango, o indicado é laranja e círculo e o restante da liga é cinza; cor e forma dizem a mesma coisa, o que protege leitores com daltonismo \citep{wilke2019}. As cores atingem o contraste mínimo de 3:1 \citep{wcag2018}, e o estilo padrão da biblioteca deu lugar a fundo uniforme e grade clara \citep{tufte1983}. Cada título afirma a conclusão, o subtítulo explica como ler e os números usam vírgula decimal.
 
 \section{Mapeamento}
 
-A Tabela~\ref{tab:mapeamento} liga cada dado à marca e ao canal visual. Os valores principais ficam sempre em \emph{posição sobre escala comum}, o canal que o olho lê com mais precisão \citep{cleveland1984,munzner2014}; cor e forma só identificam o papel do jogador.
+A Tabela~\ref{tab:mapeamento} liga cada dado à marca e ao canal visual. Os valores principais ficam sempre em \emph{posição sobre escala comum}, o canal que o olho lê com mais precisão \citep{cleveland1984,munzner2014}; cor e forma identificam o papel do jogador. A única exceção é o mapa de calor, em que a cor carrega a diferença e por isso cada célula traz também o número.
 
 \begin{table}[h]
 	\caption{Mapeamento dos dados para marcas e canais.}
@@ -111,10 +132,13 @@ A Tabela~\ref{tab:mapeamento} liga cada dado à marca e ao canal visual. Os valo
 		Nota do jogador & ponto & posição horizontal ou vertical \\
 		Posição em campo & faixa & posição vertical \\
 		Papel do jogador & ponto & cor e forma \\
-		Valor de mercado & ponto & posição horizontal (escala log) \\
-		Desconto no preço & traço & comprimento \\
-		Orçamento e média do elenco & linha & posição fixa \\
+		Idade & ponto & posição horizontal \\
+		Valor e orçamento & ponto & preenchimento: cheio, esmaecido ou vazado \\
+		Média do elenco e corte de destaque & linha & posição fixa \\
+		Diferença para a mediana no tempo & célula & cor divergente e número \\
+		Liga & painel & pequenos múltiplos \\
 		Percentil por métrica & ponto & posição horizontal \\
+		Nota por temporada & linha & posição vertical \\
 		\bottomrule
 	\end{tabular}
 \end{table}
@@ -123,33 +147,45 @@ A Tabela~\ref{tab:mapeamento} liga cada dado à marca e ao canal visual. Os valo
 
 \subsection*{Diagnóstico: onde reforçar}
 
-A Figura~\ref{fig:diagnostico} mostra, para cada posição, \emph{todos} os jogadores da liga sobre um eixo comum de nota, a mediana da posição e os jogadores do Brentford em destaque. Uma barra com a média esconderia a dispersão; mostrar cada jogador deixa ver que há poucos laterais e que a liga é muito espalhada. As posições estão ordenadas pela diferença para a mediana, de modo que o problema do clube aparece primeiro. Um pequeno deslocamento vertical aleatório evita que jogadores com notas parecidas se sobreponham.
+A Figura~\ref{fig:diagnostico} mostra, para cada posição, \emph{todos} os jogadores da liga sobre um eixo comum de nota, a mediana da posição e os jogadores do Brentford em destaque. Uma barra com a média esconderia a dispersão; mostrar cada jogador deixa ver quantos jogadores sustentam a nota do clube e como a liga é espalhada. As posições estão ordenadas pela diferença para a mediana, de modo que o problema do clube aparece primeiro.
+
+\subsection*{Diagnóstico no tempo: a fraqueza é antiga?}
+
+A Figura~\ref{fig:historico} cruza posição e temporada num mapa de calor. A tarefa é achar padrões numa tabela de duas entradas, e a cor permite varrer as linhas de uma vez. A escala é divergente, com cinza no zero, porque a pergunta é ``acima ou abaixo da mediana''; como a cor é lida com menos precisão que a posição, cada célula traz o número. Temporadas em que o clube não estava na liga ficam vazias e marcadas, em vez de sumirem.
 
 \subsection*{Mercado: quem contratar}
 
-A Figura~\ref{fig:mercado} cruza valor de mercado e nota para os laterais da liga. As regras de indicação viram geometria: a linha vertical é o orçamento (\eur{25}), a linha horizontal azul é a nota média do elenco e o traço laranja de cada indicado vai do preço atual (círculo cheio) ao preço esperado (círculo vazio). Quanto mais longo o traço, maior o desconto. O eixo de valor é logarítmico, como indica seu título, porque a distribuição é assimétrica e porque é a mesma escala usada pelo modelo de preço.
+A Figura~\ref{fig:mercado} cruza idade e nota para os laterais da liga. A regra de indicação vira geometria: a linha horizontal azul é a nota média do elenco, e só quem está acima dela é laranja. A idade existe para todos os jogadores e pesa no custo e na revenda, por isso ocupa o eixo horizontal. O orçamento não vira eixo, porque o valor falta para parte dos jogadores: ele muda o preenchimento do ponto. Quem está acima do orçamento fica esmaecido, e quem não tem valor fica vazado e é contado no subtítulo, em vez de sumir.
 
-\subsection*{Decisão: o preço compensa?}
+\subsection*{Outras ligas: destaques fora da liga}
 
-A Figura~\ref{fig:decisao} compara o candidato Djed Spence com o titular Kristoffer Ajer, em percentis da posição. O gráfico de pontos ligados (\emph{dumbbell}) coloca os dois jogadores na mesma linha e na mesma escala, e o traço entre eles mede a diferença. O percentil leva métricas de unidades diferentes para uma escala de 0 a 100 em que 100 é sempre o melhor. As métricas estão ordenadas pelo peso na nota. Eventos raros, como cartões vermelhos, aparecem como contagem no subtítulo, porque um único cartão distorceria o percentil. No painel, um radar sem preenchimento mostra o perfil de um único jogador.
+A Figura~\ref{fig:outras} repete o gráfico de mercado em um painel por liga. Como a nota é relativa a cada liga, colocar todas no mesmo eixo sugeriria uma comparação direta que os dados não permitem; os pequenos múltiplos mantêm o mesmo eixo de nota e pedem a comparação dentro de cada painel. A média do elenco também não vale entre ligas, então o destaque é quem tem nota 70 ou mais, um desvio-padrão acima da média da posição, corte que significa o mesmo em todas.
+
+\subsection*{Decisão: o candidato é melhor que o titular?}
+
+A Figura~\ref{fig:decisao} compara o indicado de maior nota, Aaron Wan-Bissaka, com o titular Kristoffer Ajer, em percentis da posição. O gráfico de pontos ligados (\emph{dumbbell}) coloca os dois jogadores na mesma linha e na mesma escala, e o traço entre eles mede a diferença. O percentil leva métricas de unidades diferentes para uma escala de 0 a 100 em que 100 é sempre o melhor. As métricas estão ordenadas pelo peso na nota. Eventos raros, como cartões vermelhos, aparecem como contagem no subtítulo, porque um único cartão distorceria o percentil. No painel, um radar sem preenchimento mostra o perfil de um único jogador.
+
+\subsection*{Evolução: o desempenho se sustenta?}
+
+A Figura~\ref{fig:evolucao} mostra a nota do candidato em cada temporada. É uma série temporal, por isso linha. A nota é relativa à liga de cada temporada, então a linha se interrompe quando o jogador muda de liga ou fica uma temporada sem nota, e cada trecho recebe o nome da liga.
 
 \section{Análise de dados}
 
-Lidas em sequência, as figuras contam uma história. O lateral é a posição mais fraca do Brentford, 14,2 pontos abaixo da mediana, enquanto o goleiro está 29,3 acima. Com \eur{25}, só dois laterais cumprem as três regras: Djed Spence e Neco Williams. Spence custa cerca de \eur{20}, quando o modelo esperaria \eur{42}, e supera Ajer em todas as seis métricas plotadas.
+Lidas em sequência, as figuras contam uma história. O lateral é a posição mais fraca do Brentford, 14,2 pontos abaixo da mediana, enquanto o goleiro está 29,3 acima. A fraqueza não é pontual: o lateral ficou abaixo da mediana em 3 das 4 temporadas do clube na liga. Com \eur{25}, 26 laterais da Premier League têm nota acima da média do elenco, e outros 4 cumprem a regra mas não têm valor conhecido. O de maior nota, Wan-Bissaka (89,8, cerca de \eur{24}), supera Ajer nas seis métricas plotadas e ficou acima da média como lateral nas cinco temporadas avaliadas. Em outras ligas, 29 laterais têm nota 70 ou mais dentro do orçamento ou sem valor conhecido.
 
-Os gráficos também expõem os limites. Só metade dos clubes tem valores de mercado suficientes. O modelo de preço explica 55\% da variação do valor, e por isso só há indicação quando o desconto supera o erro típico. A diferença do lateral vem de apenas dois jogadores. E o valor de mercado é uma estimativa, não o preço real da transferência.
+Os gráficos também expõem os limites. A nota mede produção estatística, e não contexto tático, e não compara ligas diferentes. O valor de mercado é uma estimativa de 2025, e não o preço da transferência; por isso o orçamento só vale em 2024-25, e quem não tem valor aparece à parte.
 
 \section{Takeaways}
 
 \begin{itemize}
-	\item O lateral é o ponto fraco do Brentford, e Spence e Williams são os nomes que as regras indicam: um ponto de partida para o \emph{scouting}, não uma recomendação final.
-	\item Cada gráfico responde a uma tarefa: comparar com a distribuição, procurar quem se destaca e medir a diferença entre dois jogadores.
-	\item Codificação fixa e redundante, regras desenhadas e títulos que afirmam a conclusão pesam mais na eficácia do que a técnica do gráfico.
+	\item O lateral é o ponto fraco do Brentford há várias temporadas, e as regras indicam nomes como Wan-Bissaka: um ponto de partida para o \emph{scouting}, não uma recomendação final.
+	\item Cada gráfico responde a uma tarefa: comparar com a distribuição, achar padrões no tempo, procurar quem se destaca, medir a diferença entre dois jogadores e acompanhar uma série.
+	\item Codificação fixa e redundante, regras desenhadas, dados ausentes à vista e títulos que afirmam a conclusão pesam mais na eficácia do que a técnica do gráfico.
 \end{itemize}
 
 \section{Análise de viabilidade}
 
-O painel interativo já funciona como produto: permite escolher clube, posição e orçamento e refaz os três gráficos. Seria útil como primeiro filtro de \emph{scouting}, antes da análise de vídeo. O uso real depende de verificar os termos de uso das fontes, de ampliar a cobertura de valores de mercado e de considerar o contexto tático, que a nota estatística não mede.
+O painel interativo já funciona como produto: permite escolher liga, temporada, clube, posição, idade e orçamento e refaz todos os gráficos. Seria útil como primeiro filtro de \emph{scouting}, antes da análise de vídeo. O uso real depende de verificar os termos de uso das fontes, de ter valores de mercado da mesma época do desempenho e de considerar o contexto tático, que a nota estatística não mede.
 
 %	REFERÊNCIAS
 \printbibliography[title={Referências}] % Print the bibliography, section title in curly brackets

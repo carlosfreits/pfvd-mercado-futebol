@@ -112,7 +112,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 - [x] README: nova estrutura de `data/`, ligas incluídas, novo método (sem preço esperado) e novas limitações
 - [x] Manter `mudancas-pfvd.md` atualizado a cada etapa concluída, com os números reais
 - [x] Atualizar `checklist-pfvd.md`: marcar como obsoletos os itens ligados ao preço esperado e acrescentar os novos
-- [ ] Artigo e slides: refazer a figura e o slide do mercado e acrescentar a justificativa dos gráficos novos
+- [x] Artigo e slides: refazer a figura e o slide do mercado e acrescentar a justificativa dos gráficos novos. Ajuste: só o artigo, porque os slides não estão no repositório; os itens dos slides ficaram no `checklist-pfvd.md`
 
 ## Etapa 8. Verificação final
 
