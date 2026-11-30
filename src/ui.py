@@ -9,6 +9,7 @@ import streamlit as st
 
 from src.charts import ChartTheme
 from src.rating import RATE_METRICS
+from src.scope import CURRENT_SEASON
 
 MISSING_LABEL = "sem valor"
 DEFAULT_DIGITS = 1
@@ -88,8 +89,31 @@ def legend_html(theme: ChartTheme) -> str:
     return "".join(LEGEND_ROW.format(color=color, symbol=symbol, label=label) for color, symbol, label in rows)
 
 
+def format_date(value: object) -> str:
+    """Data ISO (2025-06-17) no formato brasileiro (17/06/2025)."""
+    return pd.Timestamp(value).strftime("%d/%m/%Y")
+
+
+def market_note(player: Mapping[str, object]) -> str:
+    """Resume o que o Transfermarkt diz do jogador, ou avisa que não há ligação com ele.
+
+    O valor é uma foto de 2025; em temporadas anteriores, o aviso evita lê-lo como o da época.
+    """
+    if pd.isna(player.get("tm_id")):
+        return "Sem dado no Transfermarkt."
+    parts = []
+    if not pd.isna(player.get("value_updated")):
+        parts.append(f"valor atualizado em {format_date(player['value_updated'])}")
+    if not pd.isna(player.get("tm_club")):
+        parts.append(f"clube atual: {player['tm_club']}")
+    note = "Transfermarkt: " + ("; ".join(parts) if parts else "sem valor de mercado") + "."
+    if player["season"] != CURRENT_SEASON:
+        note += " O valor é o atual, e não o da época desta temporada."
+    return note
+
+
 def player_card(player: Mapping[str, object], symbol: str, role: str) -> None:
-    """Mostra um jogador em camadas: identidade, nota e preço.
+    """Mostra um jogador em camadas: identidade, nota e valor de mercado.
 
     As métricas têm a largura do conteúdo e quebram linha, para o valor nunca virar "€2...".
     """
@@ -98,7 +122,8 @@ def player_card(player: Mapping[str, object], symbol: str, role: str) -> None:
         st.caption(player_facts(player))
         with st.container(horizontal=True, gap="medium"):
             st.metric("Nota", format_number(player["score"]), width="content")
-            st.metric("Valor", format_eur_m(player.get("value_eur_m")), width="content")
+            st.metric("Valor de mercado", format_eur_m(player.get("value_eur_m")), width="content")
+        st.caption(market_note(player))
 
 
 def format_metric_value(metric: str, value: float) -> str:

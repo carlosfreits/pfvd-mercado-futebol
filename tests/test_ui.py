@@ -4,7 +4,7 @@ import math
 
 import pandas as pd
 
-from src.ui import MISSING_LABEL, format_eur_m, format_number, player_facts, stint_option, styled_table
+from src.ui import MISSING_LABEL, format_eur_m, format_number, market_note, player_facts, stint_option, styled_table
 
 
 def test_format_number_uses_portuguese_separators_and_real_minus() -> None:
@@ -41,3 +41,15 @@ def test_styled_table_formats_display_and_keeps_numeric_data() -> None:
 def test_stint_option_adds_the_club_only_once() -> None:
     assert stint_option({"stint": "Djed Spence", "Player": "Djed Spence", "Squad": "Tottenham"}) == "Djed Spence (Tottenham)"
     assert stint_option({"stint": "Danilo (Juventus)", "Player": "Danilo", "Squad": "Juventus"}) == "Danilo (Juventus)"
+
+
+def test_market_note_says_when_there_is_no_link() -> None:
+    assert market_note({"tm_id": float("nan"), "season": "2024-2025"}) == "Sem dado no Transfermarkt."
+
+
+def test_market_note_warns_that_old_seasons_show_the_current_value() -> None:
+    player = {"tm_id": 1, "value_updated": "2025-06-17", "tm_club": "Inter", "season": "2022-2023"}
+    note = market_note(player)
+    assert "17/06/2025" in note and "clube atual: Inter" in note
+    assert "não o da época" in note
+    assert "não o da época" not in market_note({**player, "season": "2024-2025"})
