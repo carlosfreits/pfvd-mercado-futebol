@@ -50,6 +50,13 @@ def player_facts(player: Mapping[str, object]) -> str:
     )
 
 
+def stint_option(player: Mapping[str, object]) -> str:
+    """Texto do seletor: "Nome (Clube)". O rótulo `stint` já traz o clube quando o nome se repete."""
+    if player["stint"] != player["Player"]:
+        return str(player["stint"])
+    return f"{player['Player']} ({player['Squad']})"
+
+
 def _number_formatter(digits: int) -> Callable[[float], str]:
     return lambda value: format_number(value, digits)
 

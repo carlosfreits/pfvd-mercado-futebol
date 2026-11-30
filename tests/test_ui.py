@@ -4,7 +4,7 @@ import math
 
 import pandas as pd
 
-from src.ui import MISSING_LABEL, format_eur_m, format_number, player_facts, styled_table
+from src.ui import MISSING_LABEL, format_eur_m, format_number, player_facts, stint_option, styled_table
 
 
 def test_format_number_uses_portuguese_separators_and_real_minus() -> None:
@@ -36,3 +36,8 @@ def test_styled_table_formats_display_and_keeps_numeric_data() -> None:
     assert "1.438" in html
     assert MISSING_LABEL in html
     assert styled.data["Nota"].iloc[0] == 68.34
+
+
+def test_stint_option_adds_the_club_only_once() -> None:
+    assert stint_option({"stint": "Djed Spence", "Player": "Djed Spence", "Squad": "Tottenham"}) == "Djed Spence (Tottenham)"
+    assert stint_option({"stint": "Danilo (Juventus)", "Player": "Danilo", "Squad": "Juventus"}) == "Danilo (Juventus)"

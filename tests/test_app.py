@@ -54,7 +54,7 @@ def test_budget_keeps_spence_among_the_picks() -> None:
     app = _with_budget(_run_app())
     assert not app.exception
     candidates = next(box for box in app.main.selectbox if box.label == "Candidato")
-    assert "Djed Spence" in candidates.options
+    assert "Djed Spence (Tottenham)" in candidates.options
 
 
 def test_low_budget_replaces_player_cards_with_a_message() -> None:

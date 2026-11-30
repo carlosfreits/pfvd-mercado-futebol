@@ -35,6 +35,7 @@ from src.ui import (
     metric_row,
     player_card,
     player_card_grid,
+    stint_option,
     styled_table,
 )
 
@@ -184,11 +185,12 @@ def show_decision(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario
     if picks.empty:
         st.info("Nenhum jogador atende às regras. Amplie a faixa de idade, o orçamento ou escolha outra posição.")
         return
-    candidate = st.selectbox("Candidato", picks["stint"].tolist())
-    current = incumbent(players, scenario.scope, scenario.club, scenario.position)
-    profile = percentile_profile(players, scenario.scope, scenario.position, [candidate, current])
     group = in_scope(players, scenario.scope)
     group = group[group["position_group"] == scenario.position].set_index("stint", drop=False)
+    describe = lambda stint: stint_option(group.loc[stint])
+    candidate = st.selectbox("Candidato", picks["stint"].tolist(), format_func=describe)
+    current = incumbent(players, scenario.scope, scenario.club, scenario.position)
+    profile = percentile_profile(players, scenario.scope, scenario.position, [candidate, current])
 
     candidate_column, incumbent_column = st.columns(2)
     with candidate_column:
@@ -233,7 +235,7 @@ def show_players(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario)
     stints = group["stint"].tolist()
     default = picks["stint"].iloc[0] if not picks.empty else stints[0]
     current = incumbent(players, scenario.scope, club, position)
-    describe = lambda stint: stint if stint == NO_COMPARISON else f"{stint} ({group.loc[stint, 'Squad']})"
+    describe = lambda stint: stint if stint == NO_COMPARISON else stint_option(group.loc[stint])
 
     player_column, comparison_column = st.columns(2)
     stint = player_column.selectbox("Jogador", stints, index=stints.index(default), format_func=describe)
