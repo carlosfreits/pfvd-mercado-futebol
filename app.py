@@ -343,7 +343,7 @@ def show_scenario(players: pd.DataFrame) -> tuple[Scenario, pd.DataFrame]:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Mercado com orçamento limitado", page_icon=":material/sports_soccer:", layout="wide")
+    st.set_page_config(page_title="Onde reforçar", page_icon=":material/sports_soccer:", layout="wide")
     st.logo(str(EMBLEM_PATH), size="large")
     players = load_data().players
 

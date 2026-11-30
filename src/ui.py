@@ -18,11 +18,11 @@ HERO_HTML = """
 <div style="border:1px solid #2a4a38;border-radius:0.6rem;padding:0.9rem 1.25rem;
             background:#0f2a1c url('app/static/campo.svg') right center / auto 100% no-repeat;">
   <div style="color:#c6f135;font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:600;
-              font-size:1rem;letter-spacing:0.08em;">MERCADO COM ORÇAMENTO LIMITADO</div>
+              font-size:1rem;letter-spacing:0.08em;">ONDE REFORÇAR</div>
   <h1 style="margin:0.15rem 0 0;padding:0;color:#eef5ef;line-height:1.1;
              font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:700;
              font-size:clamp(1.7rem,2.6vw,2.4rem);">
-    Em que posição reforçar, quem contratar e se o preço compensa
+    Scouting por desempenho nas cinco grandes ligas
   </h1>
 </div>
 """

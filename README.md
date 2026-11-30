@@ -1,6 +1,6 @@
-# Mercado com orçamento limitado
+# Onde reforçar: scouting por desempenho nas cinco grandes ligas
 
-Produto de visualização para a disciplina Visualização de Dados (GDCOC0096, UFPB). Ele responde a três perguntas de um clube que precisa contratar: em que posição reforçar, quem contratar e se o preço compensa.
+Produto de visualização para a disciplina Visualização de Dados (GDCOC0096, UFPB). Ele ajuda um clube das cinco grandes ligas europeias a responder em que posição reforçar e quem observar, a partir do desempenho por 90 minutos.
 
 O caso de estudo é o Brentford na Premier League 2024-25.
 

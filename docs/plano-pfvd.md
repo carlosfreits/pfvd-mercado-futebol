@@ -91,7 +91,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 - [x] Barra lateral: Liga → Temporada → Clube → Posição → Faixa de idade → "Exigir desempenho também na temporada anterior" (desligado) → "Limitar ao orçamento" (desligado) com o valor máximo. Padrão: Premier League 2024-25 / Brentford.
 - [x] Fora de 2024-25, o controle de orçamento fica desativado e explica por quê: o valor é de 2025, não da época
 - [x] Com o orçamento ligado, mostrar quantos jogadores da posição não têm valor conhecido
-- [ ] Trocar o título em `st.set_page_config`, no `HERO_HTML` de `src/ui.py`, no README, no `pyproject.toml` (description) e no artigo e slides
+- [x] Trocar o título em `st.set_page_config`, no `HERO_HTML` de `src/ui.py`, no README, no `pyproject.toml` (description) e no artigo e slides
 - [ ] Os seletores de jogador usam `player_id` e mostram "Nome (Clube, Liga)"
 - [ ] Cartão do jogador: bloco do Transfermarkt com valor, data e clube atual, ou "Sem dado no Transfermarkt". Em temporadas antigas, avisar que o valor é o atual, e não o da época.
 - [ ] Cartão do jogador em 2024-25: salário semanal estimado do FBref, quando houver, rotulado como estimativa

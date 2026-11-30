@@ -1,7 +1,7 @@
 [project]
 name = "pfvd-mercado-futebol"
 version = "0.1.0"
-description = "Produto de visualização para decisão de contratação com orçamento limitado (GDCOC0096/UFPB)"
+description = "Onde reforçar: scouting por desempenho nas cinco grandes ligas (GDCOC0096/UFPB)"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "pandas>=2.2",
