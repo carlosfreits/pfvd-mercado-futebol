@@ -14,6 +14,8 @@ from src.scope import CURRENT_SEASON
 MISSING_LABEL = "sem valor"
 DEFAULT_DIGITS = 1
 CARDS_PER_ROW = 2
+THOUSAND = 1_000
+WAGE_HELP = "Estimativa publicada pelo FBref, e não o valor oficial do contrato."
 # O st.html remove <svg> inline, então o campo vem de um arquivo em static/.
 HERO_HTML = """
 <div style="border:1px solid #2a4a38;border-radius:0.6rem;padding:0.9rem 1.25rem;
@@ -112,6 +114,17 @@ def market_note(player: Mapping[str, object]) -> str:
     return note
 
 
+def weekly_wage(player: Mapping[str, object]) -> str | None:
+    """Salário semanal estimado pelo FBref, em milhares de euros, só na temporada atual.
+
+    Em temporadas antigas o salário é o daquela época e não ajuda a decidir hoje; por isso some.
+    """
+    wage = player.get("wages_euros_weekly")
+    if player["season"] != CURRENT_SEASON or pd.isna(wage):
+        return None
+    return f"€{format_number(float(wage) / THOUSAND, 0)} mil (est.)"
+
+
 def player_card(player: Mapping[str, object], symbol: str, role: str) -> None:
     """Mostra um jogador em camadas: identidade, nota e valor de mercado.
 
@@ -123,6 +136,9 @@ def player_card(player: Mapping[str, object], symbol: str, role: str) -> None:
         with st.container(horizontal=True, gap="medium"):
             st.metric("Nota", format_number(player["score"]), width="content")
             st.metric("Valor de mercado", format_eur_m(player.get("value_eur_m")), width="content")
+            wage = weekly_wage(player)
+            if wage is not None:
+                st.metric("Salário semanal", wage, help=WAGE_HELP, width="content")
         st.caption(market_note(player))
 
 

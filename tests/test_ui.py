@@ -4,7 +4,7 @@ import math
 
 import pandas as pd
 
-from src.ui import MISSING_LABEL, format_eur_m, format_number, market_note, player_facts, stint_option, styled_table
+from src.ui import MISSING_LABEL, format_eur_m, format_number, market_note, player_facts, stint_option, styled_table, weekly_wage
 
 
 def test_format_number_uses_portuguese_separators_and_real_minus() -> None:
@@ -53,3 +53,10 @@ def test_market_note_warns_that_old_seasons_show_the_current_value() -> None:
     assert "17/06/2025" in note and "clube atual: Inter" in note
     assert "não o da época" in note
     assert "não o da época" not in market_note({**player, "season": "2024-2025"})
+
+
+def test_weekly_wage_only_shows_in_the_current_season() -> None:
+    player = {"wages_euros_weekly": 57993.0, "season": "2024-2025"}
+    assert weekly_wage(player) == "€58 mil (est.)"
+    assert weekly_wage({**player, "season": "2023-2024"}) is None
+    assert weekly_wage({**player, "wages_euros_weekly": float("nan")}) is None

@@ -94,7 +94,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 - [x] Trocar o título em `st.set_page_config`, no `HERO_HTML` de `src/ui.py`, no README, no `pyproject.toml` (description) e no artigo e slides
 - [x] Os seletores de jogador mostram "Nome (Clube)". Ajuste: a chave continua sendo o rótulo `stint`, porque o `player_id` se repete quando o jogador tem duas passagens na mesma liga-temporada; e a liga não entra no texto porque todas as opções são da liga escolhida
 - [x] Cartão do jogador: bloco do Transfermarkt com valor, data e clube atual, ou "Sem dado no Transfermarkt". Em temporadas antigas, avisar que o valor é o atual, e não o da época.
-- [ ] Cartão do jogador em 2024-25: salário semanal estimado do FBref, quando houver, rotulado como estimativa
+- [x] Cartão do jogador em 2024-25: salário semanal estimado do FBref, quando houver, rotulado como estimativa
 - [ ] Junto dos indicados, avisar que valor de mercado é uma estimativa, e não o preço da transferência
 - [ ] Aba 1 com o mapa de calor abaixo do gráfico atual; aba 4 com a evolução do jogador
 - [ ] Atualizar as tabelas de "Ver como tabela": tirar preço esperado e razão de preço, pôr liga, temporada e valor (quando houver)
