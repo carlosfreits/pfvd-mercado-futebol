@@ -91,3 +91,11 @@ def test_sustained_rule_is_disabled_in_the_first_season() -> None:
     app.sidebar.selectbox[SEASON].set_value("2020-2021").run()
     assert not app.exception
     assert app.sidebar.checkbox[0].disabled
+
+
+def test_budget_counts_the_players_without_a_known_value() -> None:
+    app = _with_budget(_run_app())
+    app.sidebar.slider[0].set_value((18, 30)).run()
+    assert not app.exception
+    assert _metric_values(app)["Sem valor conhecido"] == "4"
+    assert any("Antonee Robinson" in caption.value for caption in app.caption)

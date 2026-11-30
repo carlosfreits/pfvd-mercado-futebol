@@ -128,10 +128,28 @@ def show_diagnosis(players: pd.DataFrame, diagnosis: pd.DataFrame, scenario: Sce
         st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
 
 
+def show_unpriced(players: pd.DataFrame, unpriced: pd.DataFrame, scenario: Scenario) -> None:
+    """Diz quantos jogadores da posição o filtro de orçamento não consegue julgar, e quem passaria nas regras."""
+    scoped = in_scope(players, scenario.scope)
+    group = scoped[scoped["position_group"] == scenario.position]
+    missing = int(group["value_eur_m"].isna().sum())
+    text = (
+        f"{missing} de {len(group)} jogadores da posição nesta liga não têm valor conhecido no Transfermarkt, "
+        "e o orçamento não consegue julgá-los."
+    )
+    if not unpriced.empty:
+        names = ", ".join(unpriced["stint"])
+        text += f" Passam nas demais regras, mas ficam fora dos indicados (círculo vazado no gráfico): {names}."
+    st.caption(text)
+
+
 def show_market(players: pd.DataFrame, result: Shortlist, scenario: Scenario) -> None:
     picks = result.picks
     budget = "sem limite" if scenario.budget_eur_m is None else f"€{scenario.budget_eur_m:.0f} mi"
-    metric_row({"Indicados": len(picks), "Orçamento": budget, "Liga": scope_label(*scenario.scope)})
+    metrics = {"Indicados": len(picks), "Orçamento": budget, "Liga": scope_label(*scenario.scope)}
+    if scenario.budget_eur_m is not None:
+        metrics["Sem valor conhecido"] = len(result.unpriced)
+    metric_row(metrics)
     figure = market_chart(
         players,
         scenario.scope,
@@ -148,6 +166,8 @@ def show_market(players: pd.DataFrame, result: Shortlist, scenario: Scenario) ->
         "Indicado é quem tem nota acima da média do elenco na posição e atende aos filtros de idade, "
         "sustentação e orçamento escolhidos."
     )
+    if scenario.budget_eur_m is not None:
+        show_unpriced(players, result.unpriced, scenario)
     if picks.empty:
         st.info("Nenhum jogador atende às regras. Amplie a faixa de idade, o orçamento ou escolha outra posição.")
     else:
