@@ -76,3 +76,18 @@ def test_players_tab_handles_no_comparison() -> None:
     comparison = next(box for box in app.main.selectbox if box.label == "Comparar com")
     comparison.set_value("Só a mediana da posição").run()
     assert not app.exception
+
+
+def test_budget_is_disabled_outside_the_current_season() -> None:
+    app = _run_app()
+    app.sidebar.selectbox[SEASON].set_value("2022-2023").run()
+    assert not app.exception
+    assert app.sidebar.toggle[0].disabled
+    assert any("o valor do Transfermarkt é de 2025" in caption.value for caption in app.sidebar.caption)
+
+
+def test_sustained_rule_is_disabled_in_the_first_season() -> None:
+    app = _run_app()
+    app.sidebar.selectbox[SEASON].set_value("2020-2021").run()
+    assert not app.exception
+    assert app.sidebar.checkbox[0].disabled

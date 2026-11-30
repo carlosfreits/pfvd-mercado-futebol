@@ -25,7 +25,7 @@ from src.rating import (
     rank_player_metrics,
     shortlist,
 )
-from src.scope import CURRENT_SEASON, LEAGUES, SEASONS, Scope, in_scope, scope_label, season_label
+from src.scope import CURRENT_SEASON, LEAGUES, SEASONS, Scope, in_scope, previous_season, scope_label, season_label
 from src.transfermarkt import with_market_values
 from src.ui import (
     HERO_HTML,
@@ -62,6 +62,14 @@ TABLE_COLUMNS = {
 }
 TABLE_DIGITS = {"Idade": 0, "Minutos": 0, "Jogadores": 0}
 PERCENTILE_DIGITS = 0
+SUSTAINED_HELP = (
+    "Descarta temporadas atípicas: o jogador precisa ter tido nota acima de 50 na mesma posição na temporada "
+    "anterior, em qualquer das cinco ligas. Quem veio de fora delas ou jogou menos de 720 minutos fica de fora."
+)
+BUDGET_HELP = (
+    "Usa o valor de mercado do Transfermarkt, atualizado em 2025. Quem não tem valor conhecido não é descartado: "
+    "aparece à parte, como círculo vazado."
+)
 
 
 @dataclass(frozen=True)
@@ -288,10 +296,23 @@ def show_scenario(players: pd.DataFrame) -> tuple[Scenario, pd.DataFrame]:
             format_func=lambda code: POSITION_LABELS[code],
         )
         age_range = _age_filter(in_scope(players, scope))
-        require_sustained = st.checkbox("Exigir nota acima da média também na temporada anterior")
-        use_budget = st.toggle("Limitar ao orçamento", disabled=season != CURRENT_SEASON)
+        first_season = previous_season(season) is None
+        require_sustained = st.checkbox(
+            "Exigir nota acima da média também na temporada anterior",
+            disabled=first_season,
+            help=SUSTAINED_HELP,
+        )
+        if first_season:
+            st.caption(f"{season_label(season)} é a primeira temporada analisada: não há anterior para comparar.")
+        priced = season == CURRENT_SEASON
+        use_budget = st.toggle("Limitar ao orçamento", disabled=not priced, help=BUDGET_HELP)
+        if not priced:
+            st.caption(
+                f"O orçamento só vale em {season_label(CURRENT_SEASON)}: o valor do Transfermarkt é de 2025, "
+                "e não da época desta temporada."
+            )
         budget = None
-        if use_budget and season == CURRENT_SEASON:
+        if use_budget and priced:
             budget = float(st.slider("Orçamento (€ milhões)", BUDGET_MIN, BUDGET_MAX, CASE_BUDGET_EUR_M, BUDGET_STEP))
         st.divider()
         st.markdown("**Como ler**")
