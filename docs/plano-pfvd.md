@@ -103,8 +103,8 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 
 ## Etapa 6. Figuras e números do artigo (`src/export_figures.py`)
 
-- [ ] Manter `CASE_BUDGET_EUR_M` (€25 mi) para o caso do Brentford e retirar `score_value_correlations` e o que depende do modelo de preço
-- [ ] Incluir no `facts.json` a cobertura do Transfermarkt, a concordância com e sem pesos e as indicações do caso
+- [x] Manter `CASE_BUDGET_EUR_M` (€25 mi) para o caso do Brentford e retirar `score_value_correlations` e o que depende do modelo de preço
+- [x] Incluir no `facts.json` a cobertura do Transfermarkt, a concordância com e sem pesos e as indicações do caso. Ajuste: feito no mesmo commit da subtarefa anterior, porque o script foi reescrito inteiro para a nova API
 - [ ] 🔒 Gerar de novo as figuras (`fig2_mercado.png` muda de forma) e acrescentar as figuras novas, se entrarem no artigo
 
 ## Etapa 7. Documentação
