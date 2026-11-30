@@ -115,3 +115,39 @@ def test_every_tab_shows_its_charts() -> None:
 def test_header_shows_the_value_coverage_of_the_scope() -> None:
     app = _run_app()
     assert any("valor conhecido para" in block.value and "%" in block.value for block in app.markdown)
+
+
+def _scenario(league: str, club: str, position: str) -> AppTest:
+    app = _run_app()
+    app.sidebar.selectbox[LEAGUE].set_value(league).run()
+    app.sidebar.selectbox[CLUB].set_value(club).run()
+    app.sidebar.selectbox[POSITION].set_value(position).run()
+    return app
+
+
+def test_position_without_picks_explains_instead_of_failing() -> None:
+    app = _scenario("Premier_League", "Everton", "GK")
+    assert not app.exception
+    assert _metric_values(app)["Indicados"] == "0"
+    assert any("Nenhum jogador atende às regras" in box.value for box in app.info)
+
+
+def test_club_with_a_single_player_in_the_position() -> None:
+    app = _scenario("Bundesliga", "Dortmund", "GK")
+    assert not app.exception
+    selects = {box.label: box.value for box in app.main.selectbox}
+    assert selects["Comparar com"] == "Gregor Kobel"
+
+
+def test_promoted_club_renders_the_history_with_gaps() -> None:
+    app = _scenario("Premier_League", "Ipswich Town", "FB")
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 8
+
+
+def test_player_with_two_stints_in_the_same_season() -> None:
+    app = _scenario("Premier_League", "Brentford", "CB")
+    player = next(box for box in app.main.selectbox if box.label == "Jogador")
+    assert {"Trevoh Chalobah (Chelsea)", "Trevoh Chalobah (Crystal Palace)"} <= set(player.options)
+    player.set_value("Trevoh Chalobah (Crystal Palace)").run()
+    assert not app.exception

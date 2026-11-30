@@ -99,7 +99,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 - [x] Aba 1 com o mapa de calor abaixo do gráfico atual; aba 4 com a evolução do jogador. A aba 2 ganha também os destaques em outras ligas, abaixo dos indicados; cada gráfico novo tem sua tabela
 - [x] Atualizar as tabelas de "Ver como tabela": tirar preço esperado e razão de preço, pôr liga, temporada e valor (quando houver)
 - [x] Reescrever "Limitações e fontes" e os selos do cabeçalho, sem números fixos no texto
-- [ ] Testar casos-limite 🔒: posição sem indicados, clube com um jogador na posição, clube recém-promovido, jogador com duas passagens na mesma temporada
+- [x] Testar casos-limite 🔒: posição sem indicados, clube com um jogador na posição, clube recém-promovido, jogador com duas passagens na mesma temporada
 
 ## Etapa 6. Figuras e números do artigo (`src/export_figures.py`)
 
