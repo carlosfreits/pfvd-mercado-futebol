@@ -110,7 +110,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 ## Etapa 7. Documentação
 
 - [x] README: nova estrutura de `data/`, ligas incluídas, novo método (sem preço esperado) e novas limitações
-- [ ] Manter `mudancas-pfvd.md` atualizado a cada etapa concluída, com os números reais
+- [x] Manter `mudancas-pfvd.md` atualizado a cada etapa concluída, com os números reais
 - [ ] Atualizar `checklist-pfvd.md`: marcar como obsoletos os itens ligados ao preço esperado e acrescentar os novos
 - [ ] Artigo e slides: refazer a figura e o slide do mercado e acrescentar a justificativa dos gráficos novos
 
