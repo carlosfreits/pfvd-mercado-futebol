@@ -97,7 +97,7 @@ Antes de alterar qualquer gráfico, revisar a hierarquia de canais e a paleta. M
 - [x] Cartão do jogador em 2024-25: salário semanal estimado do FBref, quando houver, rotulado como estimativa
 - [x] Junto dos indicados, avisar que valor de mercado é uma estimativa, e não o preço da transferência
 - [x] Aba 1 com o mapa de calor abaixo do gráfico atual; aba 4 com a evolução do jogador. A aba 2 ganha também os destaques em outras ligas, abaixo dos indicados; cada gráfico novo tem sua tabela
-- [ ] Atualizar as tabelas de "Ver como tabela": tirar preço esperado e razão de preço, pôr liga, temporada e valor (quando houver)
+- [x] Atualizar as tabelas de "Ver como tabela": tirar preço esperado e razão de preço, pôr liga, temporada e valor (quando houver)
 - [ ] Reescrever "Limitações e fontes" e os selos do cabeçalho, sem números fixos no texto
 - [ ] Testar casos-limite 🔒: posição sem indicados, clube com um jogador na posição, clube recém-promovido, jogador com duas passagens na mesma temporada
 

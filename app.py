@@ -69,6 +69,8 @@ PICK_CARDS = 6
 TABLE_COLUMNS = {
     "stint": "Jogador",
     "Squad": "Clube",
+    "league": "Liga",
+    "season": "Temporada",
     "Age": "Idade",
     "minutes": "Minutos",
     "score": "Nota",
@@ -106,6 +108,12 @@ class Scenario:
 def load_data() -> Dataset:
     data = load_processed()
     return data._replace(players=with_market_values(data.players, data.tm_players, data.tm_links))
+
+
+def player_table(players: pd.DataFrame) -> pd.DataFrame:
+    """Passagens com liga, temporada e valor por extenso, para as tabelas de "Ver como tabela"."""
+    table = players.assign(league=players["league"].map(LEAGUES), season=players["season"].map(season_label))
+    return table[list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
 
 
 def show_chart(figure: go.Figure, key: str) -> None:
@@ -166,9 +174,7 @@ def show_other_leagues(players: pd.DataFrame, scenario: Scenario) -> None:
     )
     show_chart(figure, "other_leagues")
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
-        table = highlights.assign(league=highlights["league"].map(LEAGUES))
-        table = table[["league", *TABLE_COLUMNS]].rename(columns={"league": "Liga", **TABLE_COLUMNS})
-        st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
+        st.dataframe(styled_table(player_table(highlights), TABLE_DIGITS), hide_index=True, width="stretch")
 
 
 def show_unpriced(players: pd.DataFrame, unpriced: pd.DataFrame, scenario: Scenario) -> None:
@@ -220,7 +226,7 @@ def show_market(players: pd.DataFrame, result: Shortlist, scenario: Scenario) ->
         if len(picks) > PICK_CARDS:
             st.caption(f"Os {PICK_CARDS} de maior nota. Os demais estão na tabela abaixo.")
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
-        table = picks.sort_values("score", ascending=False)[list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
+        table = player_table(picks.sort_values("score", ascending=False))
         st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
     show_other_leagues(players, scenario)
 
@@ -244,7 +250,7 @@ def show_decision(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario
 
     show_chart(comparison_chart(profile, candidate, current, theme=NIGHT_THEME), "decision")
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
-        summary = group.loc[[candidate, current], list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
+        summary = player_table(group.loc[[candidate, current]])
         st.dataframe(styled_table(summary, TABLE_DIGITS), hide_index=True, width="stretch")
         percentiles = profile.pivot(index="label", columns="stint", values="percentile").rename_axis(
             "Métrica (percentil)"
