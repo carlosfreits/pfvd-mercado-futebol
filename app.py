@@ -332,23 +332,35 @@ def show_players(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario)
 
 
 def show_limits() -> None:
+    """Limitações do método, com os parâmetros vindos do código para o texto não envelhecer."""
+    first, last = season_label(SEASONS[0]), season_label(SEASONS[-1])
     with st.expander("Limitações e fontes", icon=":material/info:"):
         st.markdown(
-            """
-- **Nota:** mede produção estatística dentro da liga-temporada, e não contexto tático. Notas de ligas diferentes não \
-estão na mesma escala.
-- **Preço:** valor de mercado é uma estimativa do Transfermarkt, e não o custo real da transferência.
+            f"""
+- **Nota:** mede produção estatística por 90 minutos, comparada com a mesma posição na mesma liga e temporada, e não contexto tático. Notas de ligas diferentes não estão na mesma escala.
+- **Amostra:** só entra quem jogou {MIN_MINUTES} minutos ou mais na posição na temporada.
+- **Valor de mercado:** é uma estimativa do Transfermarkt, e não o preço da transferência. É uma foto de 2025, por isso o orçamento só vale em {season_label(CURRENT_SEASON)}; em temporadas anteriores, o valor mostrado é o atual.
+- **Ligação com o Transfermarkt:** feita por nome, ano de nascimento e liga, aceitando só correspondências seguras. Quem não foi ligado aparece como "sem valor" e não é descartado pelo orçamento.
+- **Salário:** estimativa publicada pelo FBref, mostrada só em {season_label(CURRENT_SEASON)}.
 - **Indicação:** é um ponto de partida para o scouting, e não uma recomendação final.
-- **Fontes:** FBref e Transfermarkt.
+- **Fontes:** FBref ({first} a {last}, cinco grandes ligas) e Transfermarkt.
 """
         )
 
 
-def show_header(scenario: Scenario) -> None:
+def value_coverage(players: pd.DataFrame, scope: Scope) -> float:
+    """Fração das passagens avaliadas da liga-temporada com valor de mercado conhecido."""
+    scoped = in_scope(players, scope).drop_duplicates("stint")
+    return float(scoped["value_eur_m"].notna().mean()) if len(scoped) else 0.0
+
+
+def show_header(players: pd.DataFrame, scenario: Scenario) -> None:
     st.html(HERO_HTML)
+    coverage = format_number(value_coverage(players, scenario.scope) * 100, 0)
     st.markdown(
         f":green-badge[:material/sports_soccer: {scope_label(*scenario.scope)}] "
-        f":gray-badge[:material/timer: {MIN_MINUTES} minutos ou mais]"
+        f":gray-badge[:material/timer: {MIN_MINUTES} minutos ou mais] "
+        f":gray-badge[:material/euro: valor conhecido para {coverage}% dos jogadores]"
     )
 
 
@@ -418,7 +430,7 @@ def main() -> None:
         budget_eur_m=scenario.budget_eur_m,
         require_sustained=scenario.require_sustained,
     )
-    show_header(scenario)
+    show_header(players, scenario)
 
     first, second, third, fourth = st.tabs(
         [

@@ -110,3 +110,8 @@ def test_every_tab_shows_its_charts() -> None:
     app = _run_app()
     # Diagnóstico + histórico, mercado + outras ligas, decisão, radar + comparação + evolução.
     assert len(app.get("plotly_chart")) == 8
+
+
+def test_header_shows_the_value_coverage_of_the_scope() -> None:
+    app = _run_app()
+    assert any("valor conhecido para" in block.value and "%" in block.value for block in app.markdown)
