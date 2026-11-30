@@ -28,7 +28,6 @@ FBREF_SQUADS_SUBDIR = Path("FbRef_squads")
 CASE_LEAGUE = "Premier_League"
 CASE_SEASON = CURRENT_SEASON
 CASE_CLUB = "Brentford"
-LEAGUE_LABEL = "Premier League 2024-25"
 
 IDENTITY_COLUMNS = ["Player", "Nation", "Pos", "position", "Squad", "Age", "Born", "minutes", "player_link"]
 PLAYER_ID_PATTERN = r"/players/([0-9a-f]{8})/"
