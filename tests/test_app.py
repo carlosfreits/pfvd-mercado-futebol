@@ -104,3 +104,9 @@ def test_budget_counts_the_players_without_a_known_value() -> None:
 def test_picks_come_with_the_market_value_warning() -> None:
     app = _run_app()
     assert any("não o preço de uma transferência" in caption.value for caption in app.caption)
+
+
+def test_every_tab_shows_its_charts() -> None:
+    app = _run_app()
+    # Diagnóstico + histórico, mercado + outras ligas, decisão, radar + comparação + evolução.
+    assert len(app.get("plotly_chart")) == 8

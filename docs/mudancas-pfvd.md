@@ -107,7 +107,7 @@ A base da ECVD tinha só a Premier League 2024-25, e os valores de mercado cobri
 | ✅ | Filtros: clube, posição e orçamento (obrigatório) | Filtros: liga, temporada, clube, posição, faixa de idade, sustentação opcional e orçamento opcional (só em 2024-25) |
 | ✅ | Só clubes com cobertura de valor | Todos os clubes da liga-temporada |
 | ✅ | Cartão com valor e preço esperado | Cartão com bloco do Transfermarkt (valor, data e clube atual) ou "Sem dado no Transfermarkt", e o salário estimado em 2024-25 |
-| 📋 | 4 abas | 4 abas; a 1 ganha o mapa de calor e a 4 ganha a evolução |
+| ✅ | 4 abas | 4 abas; a 1 ganha o mapa de calor, a 2 os destaques em outras ligas e a 4 a evolução |
 | 📋 | Limitações com números do modelo de preço | Limitações revistas, sem modelo de preço |
 
 ### Artigo, figuras e documentação

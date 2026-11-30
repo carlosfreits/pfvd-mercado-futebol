@@ -12,17 +12,30 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.charts import NIGHT_THEME, RadarRole, comparison_chart, diagnosis_chart, market_chart, radar_chart
+from src.charts import (
+    NIGHT_THEME,
+    RadarRole,
+    comparison_chart,
+    diagnosis_chart,
+    diagnosis_history_chart,
+    evolution_chart,
+    market_chart,
+    other_leagues_chart,
+    radar_chart,
+)
 from src.prepare import CASE_CLUB, CASE_LEAGUE, CASE_SEASON, Dataset, load_processed
 from src.rating import (
     MIN_MINUTES,
     POSITION_LABELS,
     Shortlist,
     diagnose_club,
+    diagnosis_history,
     incumbent,
+    league_highlights,
     lowest_player_metrics,
     percentile_profile,
     rank_player_metrics,
+    season_history,
     shortlist,
 )
 from src.scope import CURRENT_SEASON, LEAGUES, SEASONS, Scope, in_scope, previous_season, scope_label, season_label
@@ -132,6 +145,31 @@ def show_diagnosis(players: pd.DataFrame, diagnosis: pd.DataFrame, scenario: Sce
         ).drop(columns="position_group")
         st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
 
+    league, _ = scenario.scope
+    history = diagnosis_history(players, league, scenario.club)
+    show_chart(diagnosis_history_chart(history, scenario.scope, scenario.club, theme=NIGHT_THEME), "history")
+    with st.expander("Ver como tabela", icon=":material/table_chart:"):
+        gaps = history.pivot(index="label", columns="season", values="gap").reindex(list(POSITION_LABELS.values()))
+        gaps = gaps.rename(columns=season_label).rename_axis(index="Posição", columns=None)
+        st.dataframe(styled_table(gaps), width="stretch")
+
+
+def show_other_leagues(players: pd.DataFrame, scenario: Scenario) -> None:
+    """Destaques da posição nas outras quatro ligas, com o corte de nota 70 que vale em todas."""
+    league, season = scenario.scope
+    others = [code for code in LEAGUES if code != league]
+    highlights = league_highlights(
+        players, season, scenario.position, others, scenario.age_range, scenario.budget_eur_m
+    )
+    figure = other_leagues_chart(
+        players, season, scenario.position, others, highlights, scenario.age_range, NIGHT_THEME, scenario.budget_eur_m
+    )
+    show_chart(figure, "other_leagues")
+    with st.expander("Ver como tabela", icon=":material/table_chart:"):
+        table = highlights.assign(league=highlights["league"].map(LEAGUES))
+        table = table[["league", *TABLE_COLUMNS]].rename(columns={"league": "Liga", **TABLE_COLUMNS})
+        st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
+
 
 def show_unpriced(players: pd.DataFrame, unpriced: pd.DataFrame, scenario: Scenario) -> None:
     """Diz quantos jogadores da posição o filtro de orçamento não consegue julgar, e quem passaria nas regras."""
@@ -184,6 +222,7 @@ def show_market(players: pd.DataFrame, result: Shortlist, scenario: Scenario) ->
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
         table = picks.sort_values("score", ascending=False)[list(TABLE_COLUMNS)].rename(columns=TABLE_COLUMNS)
         st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
+    show_other_leagues(players, scenario)
 
 
 def show_decision(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario) -> None:
@@ -275,6 +314,15 @@ def show_players(players: pd.DataFrame, picks: pd.DataFrame, scenario: Scenario)
         table = profile.pivot(index="label", columns="stint", values="percentile").rename_axis("Métrica (percentil)")
         digits = {column: PERCENTILE_DIGITS for column in table.columns}
         st.dataframe(styled_table(table, digits), width="stretch")
+
+    history = season_history(players, group.loc[stint, "player_id"], position)
+    show_chart(evolution_chart(history, stint, position, role, theme=NIGHT_THEME), "evolution")
+    with st.expander("Ver como tabela", icon=":material/table_chart:"):
+        table = history.assign(season=history["season"].map(season_label), league=history["league"].map(LEAGUES))
+        table = table.rename(
+            columns={"season": "Temporada", "league": "Liga", "clubs": "Clube", "minutes": "Minutos", "score": "Nota"}
+        )
+        st.dataframe(styled_table(table, TABLE_DIGITS), hide_index=True, width="stretch")
 
 
 def show_limits() -> None:

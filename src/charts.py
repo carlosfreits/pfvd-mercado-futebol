@@ -535,10 +535,11 @@ def other_leagues_chart(
 ) -> go.Figure:
     """Um painel por liga com nota × idade da posição, destacando quem tem nota 70 ou mais.
 
-    Sem nomes nos pontos: os painéis são estreitos e os nomes se sobreporiam; eles
-    aparecem no hover e na tabela de destaques. Painéis separados (pequenos múltiplos) porque a nota é relativa a cada liga: colocar
+    Painéis separados (pequenos múltiplos) porque a nota é relativa a cada liga: colocar
     todas no mesmo eixo sugeriria uma comparação direta que os dados não permitem. O eixo
-    da nota é o mesmo em todos os painéis, e a linha tracejada marca o corte de 70.
+    da nota é o mesmo em todos os painéis, e a linha tracejada marca o corte de 70. Sem
+    nomes nos pontos: os painéis são estreitos e os nomes se sobreporiam; eles aparecem
+    no hover e na tabela de destaques.
     """
     figure = make_subplots(
         rows=1,
