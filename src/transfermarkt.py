@@ -13,6 +13,7 @@ Os arquivos vêm em dois formatos, reconhecidos pela presença da data de nascim
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from collections.abc import Iterable
@@ -24,7 +25,10 @@ from unidecode import unidecode
 
 from src.scope import LEAGUES
 
+logger = logging.getLogger(__name__)
+
 TRANSFERMARKT_SUBDIR = Path("Transfermarkt")
+RAW_COLUMNS = ["Name", "ID", "Value", "Value last updated", "DOB", "Age", "Height (m)", "Nationality", "Position", "Team"]
 FORMAT_EN = "en"
 FORMAT_PT = "pt"
 EN_VALUE = re.compile(r"^€(\d+(?:\.\d+)?)([mk])$")
@@ -75,13 +79,18 @@ def read_transfermarkt(data_dir: Path, leagues: Iterable[str] = LEAGUES) -> pd.D
     """Lê todos os arquivos das ligas, marcando liga, temporada e formato de cada linha.
 
     Entram todas as temporadas da pasta, inclusive 2019-20: como o valor é o mesmo em
-    todas, um arquivo a mais só aumenta a chance de encontrar o jogador.
+    todas, um arquivo a mais só aumenta a chance de encontrar o jogador. Sem nenhum
+    arquivo, devolve uma tabela vazia: o Transfermarkt é complementar, e o projeto
+    funciona sem ele, com todos os jogadores "sem valor".
     """
     frames = []
     for league in leagues:
         for path in sorted((data_dir / TRANSFERMARKT_SUBDIR / league).glob("*/jogadores.csv")):
             raw = pd.read_csv(path).drop(columns="Unnamed: 0", errors="ignore")
             frames.append(raw.assign(league=league, season=path.parent.name, source_format=file_format(raw)))
+    if not frames:
+        logger.warning("Nenhum arquivo do Transfermarkt em %s: os jogadores ficam sem valor.", data_dir)
+        return pd.DataFrame(columns=[*RAW_COLUMNS, "league", "season", "source_format"])
     return pd.concat(frames, ignore_index=True)
 
 

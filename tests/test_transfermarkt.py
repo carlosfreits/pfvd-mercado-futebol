@@ -188,3 +188,13 @@ def test_market_coverage_counts_linked_and_valued_stints() -> None:
     coverage = market_coverage(players, market, links)
     assert coverage["by_scope"]["La_Liga/2024-2025"] == {"linked": 0.667, "valued": 0.333}
     assert coverage["links_by_confidence"] == {CONFIDENCE_HIGH: 1, CONFIDENCE_MEDIUM: 1}
+
+
+def test_without_transfermarkt_files_everyone_is_left_without_value(tmp_path: Path) -> None:
+    market = tm_players(read_transfermarkt(tmp_path))
+    fbref = _fbref([("a", "João Silva", 2000, "La_Liga")]).assign(season="2024-2025", Squad="X")
+    links = link_players(fbref, market)
+    joined = with_market_values(fbref, market, links)
+    assert market.empty and links.empty
+    assert joined["value_eur_m"].isna().all() and len(joined) == len(fbref)
+    assert market_coverage(fbref, market, links)["rated_stints_with_value"] == 0.0
