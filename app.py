@@ -139,7 +139,8 @@ def show_diagnosis(players: pd.DataFrame, diagnosis: pd.DataFrame, scenario: Sce
     )
     show_chart(diagnosis_chart(players, scenario.scope, diagnosis, scenario.club, theme=NIGHT_THEME), "diagnosis")
     st.caption(
-        f"A nota da posição é a média ponderada por minutos e usa {worst['club_players']} jogador(es) nesta posição."
+        f"A nota do clube em cada posição é a média ponderada por minutos. Na posição mais fraca "
+        f"({worst['label']}), ela usa {worst['club_players']} jogador(es)."
     )
     with st.expander("Ver como tabela", icon=":material/table_chart:"):
         table = diagnosis.rename(
